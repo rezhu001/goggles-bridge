@@ -16,6 +16,7 @@ import uuid
 import webbrowser
 
 from .. import __version__
+from ..messages import chinese
 from . import updates
 from .displays import list_displays
 from ..control import V1Stream
@@ -28,7 +29,7 @@ UI = Path(__file__).with_name('ui')
 WINDOWS, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 LINKS = {
     'driver': 'https://www.dji.com/downloads/softwares/dji-assistant-2-consumer-drones-series',
-    'github': 'https://github.com/Ammaar-Alam/goggles-bridge',
+    'github': 'https://github.com/rezhu001/goggles-bridge/tree/feat/zh-cn',
     'report': 'https://github.com/Ammaar-Alam/goggles-bridge/issues/new',
     'screen': 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
     'webview2': 'https://developer.microsoft.com/microsoft-edge/webview2/',
@@ -46,7 +47,7 @@ OPTIONS = tuple(f.name for f in fields(BridgeSettings) if f.name not in ('dll', 
 
 def data_dir():
     if WINDOWS:
-        return Path(os.environ.get('LOCALAPPDATA', Path.home()), APP_NAME)
+        return Path(os.environ.get('LOCALAPPDATA', Path.home()), APP_NAME + ' (zh-CN)')
     if MAC:
         return Path.home()/'Library'/'Application Support'/APP_NAME
     return Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local'/'share'), 'goggles-bridge')
@@ -151,8 +152,11 @@ class Desktop:
         self._ffmpeg = find_ffmpeg()
         self._options = default_options()
         self._onboarded = False
+        self._language = 'zh-CN'
         try:
             saved = json.loads(self._settings_path.read_text(encoding='utf-8'))
+            if saved.get('language') in ('zh-CN', 'en'):
+                self._language = saved['language']
             self._onboarded = bool(saved.get('onboarded'))
             self._settings({**self._options, **{k: v for k, v in saved.items() if k in OPTIONS}})
         except (OSError, ValueError, TypeError, AttributeError):
@@ -213,6 +217,11 @@ class Desktop:
         """Return everything the window draws."""
         with self._lock:
             state = dict(self._state)
+        if state['problem']:
+            message = state['problem']['message']
+            translated = chinese(message)
+            if translated != message:
+                state['problem'] = dict(state['problem'], message_zh=translated)
         checks = self._preflight()  # first, because a disconnect clears the identity
         state['device'] = self._device or None
         if not self._running() or not self._displays:
@@ -225,14 +234,26 @@ class Desktop:
                     choices=dict(fps=CHOICES['fps'], capture=CAPTURES, preset=CHOICES['preset'],
                                  keyframe_seconds=CHOICES['keyframe_seconds'], h264_profile=CHOICES['h264_profile'],
                                  usb_write_size=CHOICES['usb_write_size'], bitrates=self._bitrates()),
-                    frame_limit=MAX_FRAME_BYTES, onboarded=self._onboarded, **state)
+                    frame_limit=MAX_FRAME_BYTES, onboarded=self._onboarded, language=self._language, **state)
+
+    def set_language(self, language):
+        """Keep language independent of the encoder settings, even while streaming."""
+        if language not in ('zh-CN', 'en'):
+            return dict(ok=False)
+        previous, self._language = self._language, language
+        try:
+            self._save()
+        except OSError:
+            self._language = previous
+            return dict(ok=False)
+        return dict(ok=True)
 
     def set_options(self, options):
         """Adopt and save changed options. Returns the problem when the engine refuses them."""
         try:
             self._settings(options)
         except (ValueError, TypeError) as exc:
-            return dict(error=str(exc))
+            return dict(error=str(exc), error_zh=chinese(str(exc)))
         self._save()
         return dict(ok=True)
 
@@ -244,7 +265,7 @@ class Desktop:
 
     def _save(self):
         self._settings_path.parent.mkdir(parents=True, exist_ok=True)
-        self._settings_path.write_text(json.dumps(dict(self._options, onboarded=self._onboarded), indent=1),
+        self._settings_path.write_text(json.dumps(dict(self._options, onboarded=self._onboarded, language=self._language), indent=1),
                                        encoding='utf-8')
 
     def start(self):
@@ -342,14 +363,14 @@ class Desktop:
         try:
             self._update = updates.find(__version__)
         except Exception:
-            return dict(error="Couldn't check for updates")
+            return dict(error='无法检查更新，请检查网络连接。' if self._language == 'zh-CN' else "Couldn't check for updates")
         return dict(version=self._update and self._update['version'])
 
     def install_update(self):
         """Download the release that check_update found, run its installer, and close the app so it can be replaced."""
         with self._lock:
             if self._running():
-                return dict(error='To update, stop streaming')
+                return dict(error='请先停止串流再更新。' if self._language == 'zh-CN' else 'To update, stop streaming')
             self._updating = True
         try:
             installer = updates.download(self._update, data_dir()/'updates')
@@ -362,7 +383,7 @@ class Desktop:
                 subprocess.Popen([str(installer), '/SILENT', '/SUPPRESSMSGBOXES'])
         except Exception:
             self._updating = False
-            return dict(error="Couldn't install the update")
+            return dict(error='无法安装更新。' if self._language == 'zh-CN' else "Couldn't install the update")
         self._quit()
         if MAC:
             # End the pywebview worker before it waits for a JavaScript reply from the closing window
@@ -381,6 +402,8 @@ class Desktop:
         elif name == 'screen':
             screen_access(request=True)
             subprocess.run(['open', LINKS['screen']])
+        elif name == 'driver' and self._language == 'zh-CN':
+            webbrowser.open('https://www.dji.com/cn/downloads/softwares/dji-assistant-2-consumer-drones-series')
         elif name in LINKS:
             webbrowser.open(LINKS[name])
         return dict(ok=True)
@@ -419,8 +442,11 @@ def main():
         # the fallback renderer cannot run the interface, so say what is missing before the window opens
         text = ('Goggles Bridge needs the Microsoft Edge WebView2 Runtime to show its window.\n\n'
                 'To open the download page, select OK.')
+        if api._language == 'zh-CN':
+            text = 'Goggles Bridge 需要 Microsoft Edge WebView2 运行时才能显示窗口。\n\n点击“确定”打开下载页面。'
         if C.windll.user32.MessageBoxW(None, text, APP_NAME, 0x31) == 1:  # OK and Cancel, with a warning icon
             webbrowser.open(LINKS['webview2'])
+        return
     window = webview.create_window(APP_NAME, str(UI/'index.html'), js_api=api, width=1120, height=740,
                                    min_size=(940, 660), background_color='#F5F5F7', hidden=self_test)
     window.events.closed += api._stop.set

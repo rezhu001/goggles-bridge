@@ -4,6 +4,8 @@
 
 <h1 align="center">Goggles Bridge</h1>
 
+**[简体中文版使用与构建指南](README.zh-CN.md)** · 本分支默认使用简体中文，可切换英文。下方原项目的下载链接指向上游版本。请使用本分支构建的安装包获取中文界面。
+
 <p align="center">Your screen, in your DJI goggles.</p>
 
 <p align="center">

@@ -50,6 +50,15 @@ body:not(.guiding) #action { view-transition-name: action; }
 .guiding #guide-action { view-transition-name: guide-action; }
 
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px 6px; }
+.bar-actions { display: flex; gap: 8px; align-items: center; }
+.guide .language { position: absolute; top: 14px; left: 20px; }
+#demo { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 13px; color: var(--warn); }
+:lang(zh-CN) { --ui: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; --display: var(--ui); }
+html:lang(zh-CN) :is(h1, #guide-title) { line-height: 1.4; letter-spacing: normal; }
+html:lang(zh-CN) :is(#subline, #guide-text, .tip) { line-height: 1.65; }
+html:lang(zh-CN) #subline { max-width: 27em; }
+html:lang(zh-CN) #guide-text { width: min(31em, 100%); }
+#subline, .guide-status { overflow-wrap: anywhere; }
 .brand { display: flex; align-items: center; gap: 10px; font: 600 14px var(--display); }
 .mark { width: 24px; height: 24px; }
 .mark rect { fill: var(--accent); }

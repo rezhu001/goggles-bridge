@@ -2,10 +2,13 @@
 import hashlib
 import json
 import sys
+import urllib.error
 import urllib.request
 
-LATEST = 'https://api.github.com/repos/Ammaar-Alam/goggles-bridge/releases/latest'
-DOWNLOADS = 'https://github.com/Ammaar-Alam/goggles-bridge/releases/download/'
+# Only install releases from the localized fork so an upstream update cannot remove the language switch.
+REPOSITORY = 'rezhu001/goggles-bridge'
+LATEST = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
+DOWNLOADS = f'https://github.com/{REPOSITORY}/releases/download/'
 ASSET = '.dmg' if sys.platform == 'darwin' else '-Setup.exe'
 # run as sh -c SWAP swap IMAGE APP PID: waits for the app to close, replaces it with the copy in the disk image
 # when that copy is signed like the running app, and reopens the app either way
@@ -36,8 +39,13 @@ def newer(version, current):
 def find(current):
     """Return the version, installer URL, and SHA-256 of a release newer than current, or None."""
     request = urllib.request.Request(LATEST, headers={'Accept': 'application/vnd.github+json'})
-    with urllib.request.urlopen(request, timeout=10) as reply:
-        release = json.load(reply)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            release = json.load(reply)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:  # A new fork has no published release yet.
+            return None
+        raise
     if not newer(release['tag_name'], current):
         return None
     for asset in release['assets']:

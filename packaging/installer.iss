@@ -1,19 +1,20 @@
 ; Inno Setup script for the Goggles Bridge installer. packaging/build_windows.py passes /DVersion
 #define Name "Goggles Bridge"
+#define Edition "Goggles Bridge (zh-CN)"
 #ifndef Version
   #define Version "0.0.0"
 #endif
 
 [Setup]
-AppId={{4BEF1AEE-4D83-4F9B-9B91-C31BE10F9FB1}
-AppName={#Name}
+AppId={{99EB76AE-6E2A-4E75-8E26-6A49497BBB14}
+AppName={#Edition}
 AppVersion={#Version}
 AppPublisher=Goggles Bridge contributors
-AppPublisherURL=https://github.com/Ammaar-Alam/goggles-bridge
+AppPublisherURL=https://github.com/rezhu001/goggles-bridge
 ; installs for the current user, so no administrator prompt
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\{#Name}
-DefaultGroupName={#Name}
+DefaultDirName={localappdata}\Programs\{#Edition}
+DefaultGroupName={#Edition}
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 OutputDir=..\dist
@@ -26,17 +27,23 @@ SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
+[Languages]
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\dist\{#Name}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#Name}"; Filename: "{app}\{#Name}.exe"
-Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon
+Name: "{group}\{#Edition}"; Filename: "{app}\{#Name}.exe"
+Name: "{autodesktop}\{#Edition}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#Name}.exe"; Description: "Open {#Name}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 ; an update started from the app installs silently, so reopen the app afterward
 Filename: "{app}\{#Name}.exe"; Flags: nowait; Check: WizardSilent

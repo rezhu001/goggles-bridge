@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 from unittest import mock
 
 from goggles_bridge.app import backend, updates
@@ -181,6 +182,49 @@ class AppTests(unittest.TestCase):
         self.settings_path.write_text('{"fps": 61}', encoding='utf-8')
         self.assertEqual(self.app()._options['fps'], 100)
 
+    def test_language_persists_independently_of_stream_settings(self):
+        self.settings_path.write_text('{"fps": 75, "onboarded": true}', encoding='utf-8')
+        app = self.app()
+        self.assertEqual(app.snapshot()['language'], 'zh-CN')
+        self.assertEqual(app.set_language('en'), dict(ok=True))
+        app.set_options(dict(display_index=1))
+        again = self.app()
+        state = again.snapshot()
+        self.assertEqual((state['language'], state['onboarded']), ('en', True))
+        self.assertEqual((state['options']['fps'], state['options']['display_index']), (75, 1))
+        self.assertNotIn('language', state['options'])
+        self.assertFalse(again.set_language('invalid')['ok'])
+        self.assertEqual(self.app().snapshot()['language'], 'en')
+        with mock.patch.object(again, '_save', side_effect=OSError):
+            self.assertFalse(again.set_language('zh-CN')['ok'])
+        self.assertEqual(again.snapshot()['language'], 'en')
+        self.settings_path.write_text('{"language": "invalid"}', encoding='utf-8')
+        self.assertEqual(self.app().snapshot()['language'], 'zh-CN')
+
+    def test_chinese_errors_keep_original_details_for_diagnostics(self):
+        original = 'Update your NVIDIA driver.\n  driver detail'
+        app = self.app(check=lambda settings: original)
+        app.start()
+        problem = self.wait_for(app, 'error')['problem']
+        self.assertIn('请更新 NVIDIA 驱动', problem['message_zh'])
+        self.assertEqual(problem['message'], original)
+        self.assertEqual(app._state['problem'], dict(code='encoder', message=original))
+        error = app.set_options(dict(capture='gfxcapture', fps=60, bitrate_mbps=40))
+        self.assertIn('不能超过 24 Mbps', error['error_zh'])
+        self.assertIn('at most 24 Mbps', error['error'])
+
+    def test_localized_updates_handle_empty_release_list_and_network_errors(self):
+        app = self.app()
+        self.assertIn('rezhu001/goggles-bridge/', updates.LATEST)
+        self.assertIn('rezhu001/goggles-bridge/', updates.DOWNLOADS)
+        missing = urllib.error.HTTPError(updates.LATEST, 404, 'Not Found', {}, None)
+        with mock.patch.object(updates.urllib.request, 'urlopen', side_effect=missing):
+            self.assertEqual(app.check_update(), dict(version=None))
+        with mock.patch.object(updates.urllib.request, 'urlopen', side_effect=TimeoutError):
+            self.assertIn('无法检查更新', app.check_update()['error'])
+            app.set_language('en')
+            self.assertIn("Couldn't check", app.check_update()['error'])
+
     @unittest.skipIf(sys.platform == 'darwin', 'Windows encoders')
     def test_amd_machines_default_to_amf(self):
         for detected, capture in (('amf', 'ddagrab'), ('nvenc', 'gfxcapture')):
@@ -211,6 +255,7 @@ class AppTests(unittest.TestCase):
                 self.assertIsNone(updates.find(current))
 
         app, started, closed = self.app(), [], []
+        app.set_language('en')
         app._quit = lambda: closed.append(True)
         # the release is newer whatever version the code has
         with mock.patch.object(updates.urllib.request, 'urlopen', site(release)), \

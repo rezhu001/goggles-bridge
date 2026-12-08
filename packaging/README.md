@@ -4,14 +4,16 @@ The app is a pywebview window over the stream engine. Its code is in `goggles_br
 
 ## Build on Windows
 
-Install the app's dependencies, PyInstaller, and [Inno Setup 6](https://jrsoftware.org/isdl.php). Then run the build script from the repository root:
+For the bilingual installer, use [Inno Setup 7](https://jrsoftware.org/isdl.php) with `Languages/ChineseSimplified.isl`. Compilers without that file build an English installer. The app itself supports both languages. See the [Chinese guide](../README.zh-CN.md) for testing and installation.
+
+Install the app's dependencies and PyInstaller. Then run the build script from the repository root:
 
 ```powershell
 python -m pip install -r requirements-app.txt pyinstaller==6.22.3
 python packaging/build_windows.py
 ```
 
-The script writes the app folder to `dist/Goggles Bridge/` and the installer to `dist/GogglesBridge-VERSION-Setup.exe`. Without Inno Setup, it builds only the folder.
+The script writes the app folder to `dist/Goggles Bridge/` and the installer to `dist/GogglesBridge-VERSION-Setup.exe`. Without Inno Setup, it builds only the folder. The localized Windows installer uses a separate app ID, install directory, and settings directory. Update checks use releases from the localized fork.
 
 The build downloads a pinned FFmpeg build and checks its SHA-256. That build repeats frames when the screen is still. FFmpeg 9.0 and earlier don't.
 

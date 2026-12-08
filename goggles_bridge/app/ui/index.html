@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body data-phase="idle">
+<span id="demo" data-i18n="demo" hidden></span>
 
 <header class="bar">
   <div class="brand">
@@ -16,27 +17,30 @@
     </svg>
     <span>Goggles Bridge</span>
   </div>
-  <button class="link" id="open-guide" type="button">Setup guide</button>
+  <div class="bar-actions">
+    <button class="link language" type="button" lang="en">English</button>
+    <button class="link" id="open-guide" type="button" data-i18n="guide">设置向导</button>
+  </div>
 </header>
 
 <main>
   <section class="stage">
     <div class="scene-slot" data-scene></div>
     <div class="status" aria-live="polite">
-      <h1 id="headline">Getting ready</h1>
+      <h1 id="headline" data-i18n="gettingReady">正在准备</h1>
       <p id="subline"></p>
       <p class="stats" id="stats"></p>
       <p class="notice" id="notice"></p>
     </div>
-    <button class="button primary" id="action" type="button">Start streaming</button>
+    <button class="button primary" id="action" type="button" data-i18n="start">开始串流</button>
     <ul class="checks" id="checks"></ul>
   </section>
 
-  <section class="settings" aria-label="Stream settings">
-    <p class="locked" id="locked" hidden>To change settings, stop streaming.</p>
+  <section class="settings" data-i18n-aria="settings" aria-label="串流设置">
+    <p class="locked" id="locked" hidden data-i18n="locked">如需修改设置，请先停止串流。</p>
     <fieldset id="options">
       <div class="group" id="basic"></div>
-      <h2 class="group-title">Advanced</h2>
+      <h2 class="group-title" data-i18n="advanced">高级设置</h2>
       <div class="group" id="advanced"></div>
     </fieldset>
   </section>
@@ -45,18 +49,19 @@
 <footer class="foot">
   <span>
     <span id="version"></span>
-    <button class="link" id="update" type="button" hidden>Check for updates</button>
+    <button class="link" id="update" type="button" hidden data-i18n="checkUpdate">检查更新</button>
   </span>
   <span class="links">
-    <button class="link" type="button" data-link="report">Report a problem</button>
+    <button class="link" type="button" data-link="report" data-i18n="report">反馈问题</button>
     <button class="link" type="button" data-link="github">GitHub</button>
-    <button class="link" type="button" data-link="logs">Open logs</button>
-    <button class="link" type="button" id="diagnostics">Copy diagnostics</button>
+    <button class="link" type="button" data-link="logs" data-i18n="logs">打开日志目录</button>
+    <button class="link" type="button" id="diagnostics" data-i18n="diagnostics">复制诊断信息</button>
   </span>
 </footer>
 
-<section class="guide" id="guide" role="dialog" aria-modal="true" aria-label="Setup guide" hidden>
-  <button class="link" id="guide-skip" type="button">Skip</button>
+<section class="guide" id="guide" role="dialog" aria-modal="true" data-i18n-aria="guide" aria-label="设置向导" hidden>
+  <button class="link language" type="button" lang="en">English</button>
+  <button class="link" id="guide-skip" type="button" data-i18n="skip">跳过</button>
   <div class="scene-slot" data-scene></div>
   <h2 id="guide-title"></h2>
   <p id="guide-text"></p>
@@ -65,11 +70,12 @@
     <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.2"/><path d="m5.8 9.3 2.2 2.2 4.2-4.6"/></svg>
     <span id="guide-status-text"></span>
   </p>
-  <button class="button primary" id="guide-action" type="button">Continue</button>
+  <button class="button primary" id="guide-action" type="button" data-i18n="continue">继续</button>
   <div class="dots" id="dots" aria-hidden="true"></div>
 </section>
 
 <div class="toast" id="toast" role="status" hidden></div>
+<script src="messages.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -20,7 +20,8 @@ FFMPEG = 'ffmpeg-2026-11-05-git-0893feba65-essentials_build'
 FFMPEG_URL = f'https://github.com/GyanD/codexffmpeg/releases/download/2026-11-05-git-0893feba65/{FFMPEG}.zip'
 FFMPEG_SHA256 = '763ca14d6896b4d8aabde8ff90be4f1428f8a21bd43e438a371be6d7ebf891a6'
 NOTICES = f'''{APP_NAME} is licensed under the GNU General Public License v3.0. See LICENSE.txt.
-Source code: https://github.com/Ammaar-Alam/goggles-bridge
+Localized source: https://github.com/rezhu001/goggles-bridge/tree/feat/zh-cn
+Upstream: https://github.com/Ammaar-Alam/goggles-bridge
 
 This app includes:
 - FFmpeg ({FFMPEG}), built by Gyan Doshi and licensed under the GPL v3.
@@ -59,10 +60,15 @@ def main():
         for member, target in ((f'{FFMPEG}/bin/ffmpeg.exe', 'ffmpeg.exe'), (f'{FFMPEG}/LICENSE', 'LICENSE.txt')):
             (app/'ffmpeg'/target).write_bytes(bundle.read(member))
     shutil.copyfile(ROOT/'LICENSE', app/'LICENSE.txt')
+    shutil.copyfile(ROOT/'README.zh-CN.md', app/'README.zh-CN.md')
     (app/'NOTICES.txt').write_text(NOTICES, encoding='utf-8')
-    compiler = shutil.which('iscc') or r'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-    if not Path(compiler).is_file():
-        print(f'Built {app}. Install Inno Setup 6 to build the installer')
+    compiler = shutil.which('iscc') or next((path for path in (
+        Path(r'C:\Program Files\Inno Setup 7\ISCC.exe'),
+        Path(r'C:\Program Files (x86)\Inno Setup 7\ISCC.exe'),
+        Path(r'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'),
+    ) if path.is_file()), None)
+    if not compiler:
+        print(f'Built {app}. Install Inno Setup 7 to build the bilingual installer')
         return
     subprocess.run([compiler, f'/DVersion={__version__}', str(ROOT/'packaging'/'installer.iss')], check=True)
     installer = dist/f'GogglesBridge-{__version__}-Setup.exe'

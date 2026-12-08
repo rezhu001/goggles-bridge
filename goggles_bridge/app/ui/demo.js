@@ -17,6 +17,7 @@
     ? { model: 'DJI Goggles 2', identity: 'E3T ZV900 AC Feb 26 2025|12:39:57', build: 'Feb 26 2025', version: null, tested: false, tested_versions }
     : { model: 'DJI Goggles 2', identity: 'E3T ZV900 AC Dec 24 2024|12:34:04', build: 'Dec 24 2024', version: '01.11.00.00', tested: true, tested_versions };
   const state = {
+    language: params.get('lang') === 'en' ? 'en' : 'zh-CN',
     app: { name: 'Goggles Bridge', version: '0.1.0', platform: mac ? 'darwin' : 'win32', updatable: true },
     checks: { driver: { needed: !mac, ok: mac || frozen !== 'nodriver' }, screen: { needed: mac, ok: !mac || frozen !== 'noscreen' },
       ffmpeg: { needed: !mac, ok: true },
@@ -52,10 +53,11 @@
 
   window.demoBackend = {
     snapshot: async () => JSON.parse(JSON.stringify(state)),
+    set_language: async language => { state.language = language; return { ok: true }; },
     set_options: async options => {
       const next = { ...state.options, ...options };
       if (next.bitrate_mbps !== null && !bitrates[next.fps].allowed.includes(next.bitrate_mbps)) {
-        return { error: `At ${next.fps} fps, use at most ${bitrates[next.fps].allowed.at(-1)} Mbps.` };
+        return { error: window.bridgeMessages.t('rateLimit', next.fps, bitrates[next.fps].allowed.at(-1)) };
       }
       state.options = next;
       return { ok: true };
