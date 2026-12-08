@@ -44,9 +44,9 @@ Open `goggles_bridge/app/ui/index.html` in a browser. Opened as a file, the inte
 ## Release
 
 1. On GitHub, go to **Actions > Release**, and then select **Run workflow**.
-2. Enter the version, and then select **Run workflow**. The workflow opens a pull request titled `chore(release): VERSION`.
+2. Enter the version, and then select **Run workflow**. The workflow opens a pull request titled `chore(release): 更新版本至 VERSION`.
 3. Merge that pull request. The merge starts the build.
-4. Under **Releases**, open the draft. Write the headline and the **What's Changed** entries, and then select **Publish release**.
+4. Under **Releases**, open the draft. Write the headline and the **本版变化** (what changed) entries, and then select **Publish release**.
 
 The app updates only to a release that isn't a pre-release. To publish an update, clear **Set as a pre-release** before you select **Publish release**.
 

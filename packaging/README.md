@@ -59,7 +59,7 @@ python3 -m venv .venv
 ## 发布版本
 
 1. 在 GitHub 打开 **Actions → Release → Run workflow**。
-2. 输入三段数字版本号并运行。若版本与源码不同，工作流会创建修改版本号的合并请求。
+2. 输入三段数字版本号并运行。若版本与源码不同，工作流会创建标题为 `chore(release): 更新版本至 VERSION` 的合并请求。版本提交和合并请求均使用[本仓库的中文提交规范](../CONTRIBUTING.md#commit-format)。
 3. 将版本变更合入 `main` 后开始构建。若只需重试已有版本，可直接填写当前版本号。
 4. 到 **Releases** 打开草稿，核对产物和 SHA-256，填写标题及“本版变化”，再选择 **Publish release**。
 
