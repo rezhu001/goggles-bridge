@@ -28,12 +28,14 @@ MINIMUM = '.'.join(map(str, MIN_MACOS))
 LIBUSB = 'libusb-1.0.30'
 LIBUSB_URL = f'https://github.com/libusb/libusb/releases/download/v1.0.30/{LIBUSB}.tar.bz2'
 LIBUSB_SHA256 = 'fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf'
-NOTICES = f'''{APP_NAME} is licensed under the GNU General Public License v3.0. See LICENSE.txt.
-Source code: https://github.com/Ammaar-Alam/goggles-bridge
+NOTICES = f'''{APP_NAME} 采用 GNU 通用公共许可证第 3 版（GPL-3.0-only），原文见 LICENSE.txt。
+中文版源码 https://github.com/rezhu001/goggles-bridge
+上游项目 https://github.com/Ammaar-Alam/goggles-bridge
 
-This app includes:
-- libusb ({LIBUSB}), licensed under the GNU LGPL v2.1. Source: {LIBUSB_URL}
-- PyUSB, pywebview, PyObjC, and Python, under their own licenses.
+随附的第三方组件
+- libusb（{LIBUSB}）采用 GNU 宽通用公共许可证第 2.1 版（LGPL v2.1）。
+  对应源码 {LIBUSB_URL}
+- PyUSB、pywebview、PyObjC 和 Python 各自沿用原许可证。
 '''
 
 

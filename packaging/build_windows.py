@@ -19,14 +19,14 @@ from goggles_bridge.app.backend import APP_NAME
 FFMPEG = 'ffmpeg-2026-11-05-git-0893feba65-essentials_build'
 FFMPEG_URL = f'https://github.com/GyanD/codexffmpeg/releases/download/2026-11-05-git-0893feba65/{FFMPEG}.zip'
 FFMPEG_SHA256 = '763ca14d6896b4d8aabde8ff90be4f1428f8a21bd43e438a371be6d7ebf891a6'
-NOTICES = f'''{APP_NAME} is licensed under the GNU General Public License v3.0. See LICENSE.txt.
-Localized source: https://github.com/rezhu001/goggles-bridge/tree/feat/zh-cn
-Upstream: https://github.com/Ammaar-Alam/goggles-bridge
+NOTICES = f'''{APP_NAME} 采用 GNU 通用公共许可证第 3 版（GPL-3.0-only），原文见 LICENSE.txt。
+中文版源码 https://github.com/rezhu001/goggles-bridge
+上游项目 https://github.com/Ammaar-Alam/goggles-bridge
 
-This app includes:
-- FFmpeg ({FFMPEG}), built by Gyan Doshi and licensed under the GPL v3.
-  See ffmpeg/LICENSE.txt. Source: https://github.com/FFmpeg/FFmpeg/commit/0893feba65
-- PyUSB, pywebview, pythonnet, and Python, under their own licenses.
+随附的第三方组件
+- FFmpeg（{FFMPEG}）由 Gyan Doshi 构建，采用 GPL v3，原文见 ffmpeg/LICENSE.txt。
+  对应源码 https://github.com/FFmpeg/FFmpeg/commit/0893feba65
+- PyUSB、pywebview、pythonnet 和 Python 各自沿用原许可证。
 '''
 
 
