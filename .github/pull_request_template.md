@@ -1,20 +1,20 @@
-<!-- Title: type(scope): description. See CONTRIBUTING.md for types and examples. -->
+<!-- 标题使用 type(scope): 简短中文说明。类型、范围和示例见 CONTRIBUTING.md。 -->
 
-## What changed
+## 变更内容
 
-<!-- What this pull request does. -->
+<!-- 简述本次改动和影响范围。 -->
 
-## Why
+## 原因
 
-<!-- The problem it solves. Link the issue if there is one. -->
+<!-- 说明要解决的问题。有相关议题时附上链接或 Refs: #编号。 -->
 
-## Hardware test
+## 验证
 
-<!-- Goggles model, firmware, OS, GPU, and what you saw on the goggles. Write "None" if the change doesn't affect streaming. -->
+<!-- 列出环境、命令、结果和未覆盖范围。涉及眼镜时记录型号、固件、系统、显卡及镜片内的实际表现。请区分离线、模拟和实机结果。 -->
 
-## Checklist
+## 提交前检查
 
-- [ ] Tests pass (`python -m unittest discover -s tests -v`)
-- [ ] Tested on goggles, or the change doesn't affect streaming
-- [ ] Latency is unchanged, or a measurement is included
-- [ ] The pull request is a reviewable size
+- [ ] 已检查变更范围，确认便于审阅且不含个人信息
+- [ ] 已运行适用的测试，并说明失败或跳过的项目
+- [ ] 已记录实机结果、待测项或无需实机验证的原因
+- [ ] 若可能影响延迟，已附上前后测量结果或注明待测

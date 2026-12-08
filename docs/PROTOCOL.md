@@ -1,78 +1,90 @@
-# Goggles 2 PC video protocol
+# Goggles 2 电脑端视频协议
 
-This protocol displayed video on a stock DJI Goggles 2 with firmware 01.11.00.00, 01.12.00.00, and 01.14.00.00. Apart from the identity date, the control exchange is byte-identical on all three. It adapts the Android Virtual Flight application's video metadata to the PC USB interface.
+<a id="goggles-2-pc-video-protocol"></a>
 
-## Source artifacts
+简体中文 · [English](PROTOCOL.en.md) · [返回首页](../README.md)
 
-REA inventoried the Android APK, JADX exposed the accessory and native entry points, and Ghidra analysis recovered the H.264 send chain. ARM emulation checked serializer and video-fragment output against the [native fixtures](../tests/fixtures).
+上游使用这套协议，在原厂固件 01.11.00.00、01.12.00.00 和 01.14.00.00 的 DJI Goggles 2 上成功显示画面。除设备标识中的日期外，三版固件的控制交互逐字节相同。协议将 Android 版大疆虚拟飞行使用的视频元数据适配到电脑端 USB 接口。
 
-The analysis used these artifacts:
+<a id="source-artifacts"></a>
 
-| Artifact | SHA-256 |
+## 分析所用文件
+
+研究人员用 REA 清点 Android APK，用 JADX 定位配件接口和原生入口，再用 Ghidra 追踪 H.264 发送流程。ARM 仿真用于对照[原生测试样本](../tests/fixtures)，核验序列化结果和视频分片。
+
+下表列出分析文件及其校验值。
+
+| 文件 | SHA-256 |
 | --- | --- |
-| Original APK | `e6181ea1f5e1dab39f67713c647d1c175de614019b90252a082fd8f2bd122fc2` |
+| 原始 APK | `e6181ea1f5e1dab39f67713c647d1c175de614019b90252a082fd8f2bd122fc2` |
 | ARM32 `libUE4.so` | `c75d099fa9b7a4962909171808857a51c4ef88a02f21e9ae40c1e05924c66df7` |
 | x64 DJI `libusb0_device.dll` | `d2c16bd7c7fb2344408259fd083c8fdbeda3b096b8c9d07e48848e99fc2c3743` |
 
-In the original ELF, `VideoSend` is at virtual address `049f0128`, V1 serialization at `049f5c74`, and V2 serialization at `049f6448`. `UDjiDFSMGameInstance::OnBackBufferReady_RenderThread` at `04f64a9c` selects 1920x1080 for ZV900. Its compression callback is `OnFinishCompress` at `04f663a0`. The Android encoder uses H.264, 60 fps, 10,485,760 bits/s, and a three-second I-frame interval.
+在原始 ELF 中，`VideoSend` 的虚拟地址是 `049f0128`，V1 和 V2 序列化函数分别位于 `049f5c74` 和 `049f6448`。`UDjiDFSMGameInstance::OnBackBufferReady_RenderThread` 位于 `04f64a9c`，为 ZV900 选择 1920 × 1080。压缩完成回调 `OnFinishCompress` 位于 `04f663a0`。Android 编码器使用 H.264、60 fps、10,485,760 bit/s 和 3 秒的 I 帧间隔。
 
-The mobile app sends V2 packets with up to 65,404 encoded bytes per fragment and optional LogicLink wrapping. This format matched native output in emulation but displayed a black screen through the PC USB interface. The bridge's V1 adaptation is described below. Full mobile layouts are in the [mobile protocol](research/MOBILE_PROTOCOL.md).
+移动端应用发送 V2 包，每片最多携带 65,404 字节编码数据，可再封装 LogicLink。仿真输出与原生实现一致，但直接通过电脑端 USB 接口发送时眼镜黑屏。下文介绍程序采用的 V1 格式，完整移动端布局见[移动端协议](research/MOBILE_PROTOCOL.md)。
 
-## USB and session
+<a id="usb-and-session"></a>
 
-The device enumerates with VID `2ca3` and PID `0020`. The video and control interface is **MI04**, with class/subclass/protocol `ff/43/01`, bulk OUT `04`, bulk IN `85`, and a 512-byte endpoint maximum packet size. The backend requires this descriptor and rejects ambiguous devices. It leaves the USB configuration unchanged.
+## USB 接口与会话
 
-DJI's x64 libusb0 application binary interface (ABI) adds a 512-byte location field to the device structure. The upstream PyUSB structure is incompatible, so the backend checks for the DLL hash above and PyUSB 1.3.1. It uses 16 KiB writes by default. The optional 2 KiB mode also displayed video correctly. Consecutive V1 packets can share a write, and both sizes produce identical reassembled bytes. The DLL splits requests larger than 65,536 bytes internally.
+枚举时设备的 VID 为 `2ca3`，PID 为 `0020`。控制和视频共用 **MI04** 接口，类、子类、协议为 `ff/43/01`，批量 OUT 端点为 `04`，批量 IN 端点为 `85`，最大包长 512 字节。后端检查这些描述符，在无法唯一确定设备时拒绝连接，并保持原有 USB 配置。
 
-On macOS, libusb-1.0 claims MI04 directly and needs no driver. macOS binds a driver only to MI02, the mass-storage interface. In Virtual Flight mode, a USB-C-to-USB-C cable lets the goggles take the host role and switches the Mac's port to device mode, so the Mac needs a USB-A-to-USB-C cable.
+DJI 的 x64 libusb0 应用二进制接口（ABI）在设备结构中增加了 512 字节的位置字段。PyUSB 的原始结构与之不兼容，因此后端校验上表中的 DLL 哈希和 PyUSB 1.3.1 版本。默认每次写入最多 16 KiB，可选的 2 KiB 模式也已出画。连续 V1 包可以合并写入，两种块大小重组后的字节完全一致。DLL 会在内部拆分超过 65,536 字节的请求。
 
-The macOS libusb backend clears the endpoint halt after every read that times out, and the bridge's 50 ms reads time out between replies. A 120-second stream still kept its heartbeat.
+macOS 使用 libusb-1.0 直接占用 MI04，无需另装驱动。系统仅为大容量存储接口 MI02 绑定驱动。虚拟飞行模式下使用双 USB-C 线时，眼镜可能成为主机，Mac 端口转为设备模式。因此 Mac 端使用 USB-A 转 USB-C 数据线。
 
-PC control uses V1 source type 10, ID 1. Each reply must match the route, command, and sequence and contain a success status. The bridge sends these requests before video:
+macOS 的 libusb 后端在每次读取超时后清除端点暂停状态。程序采用 50 ms 读取超时，两次应答之间会发生超时。在一次 120 秒串流中，心跳仍保持正常。
 
-| Request | Destination | Payload |
+电脑端控制报文使用 V1，源类型为 10，ID 为 1。每条应答的路由、命令和序列号都必须匹配，并携带成功状态。发送视频前依次发出以下请求。
+
+| 请求 | 目的地址 | 载荷 |
 | --- | --- | --- |
-| Heartbeat `00/00` | Type 28, ID 0 | `000020000000` |
-| Identity `00/ff` | Type 28, ID 1 | `00` |
-| Simulator mode `0b/1a` | Type 28, ID 0 | `01010000` |
+| 心跳 `00/00` | 类型 28，ID 0 | `000020000000` |
+| 设备标识 `00/ff` | 类型 28，ID 1 | `00` |
+| 模拟器模式 `0b/1a` | 类型 28，ID 0 | `01010000` |
 
-The tested identity contains `E3T ZV900 AC`. Heartbeats continue every 500 ms. A successful simulator-mode reply completes the handshake. Outside the Virtual Flight screen, heartbeat and identity are still answered, but simulator mode gets no reply from `28/0` and status `e0` from `28/1`, `28/2`, and `28/4`. The bridge reports this case as Virtual Flight not being open and keeps retrying. Video acceptance was checked separately with a moving test pattern.
+实测标识包含 `E3T ZV900 AC`。心跳每 500 ms 发送一次。收到模拟器模式的成功应答后，握手完成。眼镜未打开虚拟飞行时，仍会响应心跳和标识查询，但 `28/0` 不响应模拟器模式请求，`e0`、`28/1`、`28/2` 返回状态 `28/4`。程序会提示打开虚拟飞行并持续重试。实际出画另用运动测试图案验证。
 
-## Video packets
+<a id="video-packets"></a>
 
-Video uses command `0b/53` in raw DUML V1, with no acknowledgement requested, from source type 10, ID 1 to destination type 28, ID 1. The 1,023-byte V1 limit leaves **978 encoded bytes** after 13 bytes of framing and checksums and 32 bytes of metadata. Control and video share a 16-bit sequence allocator that skips outstanding control requests.
+## 视频报文
 
-The video payload starts with this little-endian structure, followed by the encoded chunk:
+视频使用原始 DUML V1 命令 `0b/53`，从类型 10、ID 1 发往类型 28、ID 1，无需确认。V1 包长上限为 1,023 字节，扣除 13 字节封装及校验和 32 字节元数据，每片可携带 **978 字节编码数据**。控制和视频共用一个 16 位序列号分配器，它会跳过仍在等待应答的控制请求。
 
-| Offset | Bytes | Field |
+视频载荷以如下小端结构开头，后接编码数据。
+
+| 偏移量 | 字节数 | 字段含义 |
 | --- | ---: | --- |
-| 0 | 1 | Zero |
-| 1 | 1 | Frame needs multiple fragments |
-| 2 | 1 | Last fragment of frame |
-| 3 | 1 | Zero |
-| 4 | 4 | Global fragment counter, wrapping at 32 bits |
-| 8 | 8 | Millisecond timestamp, truncated as described below |
-| 16 | 4 | Metadata size: 32 |
-| 20 | 4 | Encoded bytes in this chunk |
-| 24 | 1 | First fragment of frame |
-| 25 | 7 | Zero padding |
+| 0 | 1 | 固定为零 |
+| 1 | 1 | 当前帧是否需要分片 |
+| 2 | 1 | 是否为当前帧的最后一片 |
+| 3 | 1 | 固定为零 |
+| 4 | 4 | 全局分片计数器，32 位回绕 |
+| 8 | 8 | 毫秒时间戳，截断方式见下文 |
+| 16 | 4 | 元数据长度，固定为 32 |
+| 20 | 4 | 本片的编码数据字节数 |
+| 24 | 1 | 是否为当前帧的第一片 |
+| 25 | 7 | 补零 |
 
-The receiver limits the encoded size of each frame. Frames up to 49 KB displayed. Streams whose keyframes reached about 65 KB or more appeared late, froze, or stayed black. A black screen cleared only after a power cycle. The limit might match the mobile app's 65,404-byte chunk size. On Windows, the bridge never sends a frame over 56 KB. For more information, see the [frame size measurements](research/EXPERIMENTS.md#frame-size-limit-and-bitrate).
+接收端对单帧编码大小有限制。实测 49 KB 的帧可以显示。关键帧达到约 65 KB 或更大时，曾出现出画延迟、冻结或持续黑屏。一次黑屏直到重新开机才恢复。限制可能与移动端每片 65,404 字节的上限有关。Windows 端不会发送超过 56 KB 的帧，详见[帧大小测量](research/EXPERIMENTS.md#frame-size-limit-and-bitrate)。
 
-The timestamp follows the native operation: sample Unix milliseconds, retain the low 32 bits, interpret them as signed, then sign-extend to 64 bits. The packet header CRC8 uses seed `0x77` and reflected polynomial `0x8c`. CRC16 uses seed `0x3692` and reflected polynomial `0x8408`, with no final XOR.
+时间戳按原生实现处理。先取 Unix 毫秒时间的低 32 位，按有符号整数解释，再符号扩展到 64 位。包头 CRC8 的初值为 `0x77`，反射多项式为 `0x8c`。CRC16 的初值为 `0x3692`，反射多项式为 `0x8408`，末尾不再异或。
 
-By default, the reader uses nonseekable, single-stream AVI to identify packet lengths and release complete H.264 packets immediately. AVI headers stay on the PC. This mode also removes filler network abstraction layer (NAL) units, type 12. Sequence and picture parameter sets (SPS/PPS) and picture NAL units remain unchanged. With `--no-low-latency`, the reader instead splits H.264 pictures at Annex-B access unit delimiters (AUDs), then removes each AUD. Both readers require the configured encoder output.
+默认读取器通过不可寻址的单流 AVI 获取包长，一旦收到完整 H.264 包就立即交付。AVI 头仅留在电脑端。此模式移除类型 12 的填充 NAL 单元，保留序列和图像参数集（SPS/PPS）及图像 NAL 单元。使用 `--no-low-latency` 时，读取器按 Annex-B 访问单元分隔符（AUD）切分 H.264 图像，再移除 AUD。两种读取器都依赖编码器按指定格式输出。
 
-## Capture and encoding
+<a id="capture-and-encoding"></a>
 
-The Windows Graphics Capture path uses GPU bicubic scaling, preserves the source aspect ratio, and passes D3D11 textures directly to NVENC. The original headset tests used 1080p at 100 fps and 20 Mbps, with preset `p4`, ultra-low-latency tuning, no B frames, a two-frame rate-control buffer, and three-second keyframes. For the default encoder settings and capture-gap handling, see [Windows encoding quality](research/WINDOWS_QUALITY.md).
+## 采集与编码
 
-Desktop Duplication at a requested 100 fps produced repeated frames in the initial static-desktop test. A moving source and Windows Graphics Capture improved observed smoothness. The distinct frame rate at the goggles and end-to-end latency have not been measured.
+Windows 图形捕获使用 GPU 双三次缩放，保留源宽高比，并将 D3D11 纹理直接交给 NVENC。最初的实机测试使用 1080p、100 fps、20 Mbps、`p4` 预设、超低延迟调优、禁用 B 帧、两帧大小的码率控制缓冲区和 3 秒关键帧间隔。当前默认值和采集中断处理见 [Windows 编码质量](research/WINDOWS_QUALITY.md)。
 
-On macOS 12.3 and later, a Swift helper, `goggles_bridge/mac_capture.swift`, replaces FFmpeg. ScreenCaptureKit delivers NV12 frames scaled and centered in 1920x1080. The helper limits raw frames to the target rate set by `--fps`, allowing one frame of timing credit for callback jitter, then passes them to VideoToolbox. A capture gap does not accumulate credit for a catch-up burst. The `--capture-fps` option limits capture callbacks, not encoded output. The encoder uses low-latency rate control with no frame reordering. When ScreenCaptureKit reports an idle frame, the helper can encode the last picture again within the same rate limit. The helper writes the same AVI or Annex-B framing as FFmpeg, including AUDs. The bridge compiles the helper with `xcrun swiftc` on first use and names the binary after the source hash, so an edited source is rebuilt.
+早期静态桌面测试中，桌面复制在请求 100 fps 时产生了重复帧。使用运动画面和 Windows 图形捕获后，目视流畅度有所改善。该实验没有测量眼镜实际显示的独立帧率和端到端延迟。
 
-On older macOS, or with `--capture avfoundation`, FFmpeg's AVFoundation input captures the screen in NV12, and `scale_vt` fits it to 1920x1080 on the GPU. CPU padding centers the result. The `h264_videotoolbox` encoder runs with `-flags +low_delay`, which selects low-latency rate control. In that mode the stream signals no frame reordering, and every picture is a long-term reference. VideoToolbox writes no AUDs, so the `h264_metadata` bitstream filter adds them for the frame readers. Low-latency mode rejects plain Baseline, so `--h264-profile baseline` selects Constrained Baseline on macOS.
+在 macOS 12.3 及以上版本，默认由 Swift 辅助程序 `goggles_bridge/mac_capture.swift` 完成采集和编码。ScreenCaptureKit 输出缩放后居中放在 1920 × 1080 画布中的 NV12 帧。辅助程序按 `--fps` 限制原始帧率，允许一个帧间隔的回调抖动余量，再交给 VideoToolbox。采集中断期间不会累积可用额度，恢复后不会集中补帧。`--capture-fps` 限制采集回调频率。编码器采用低延迟码率控制，禁用帧重排。ScreenCaptureKit 报告空闲帧时，辅助程序可在相同限速下重编码上一幅画面。输出与 FFmpeg 相同的 AVI 或 Annex-B 封装，包含 AUD。首次运行时程序调用 `xcrun swiftc` 编译，二进制文件按源码哈希命名，修改源码后会重新构建。
 
-A slight brightness pulse followed the keyframe interval when it changed from one second to three seconds. An early offline intra-refresh trial reduced the synthetic keyframe dip but increased scene-change bursts. The Windows defaults combine gradual refresh with multipass rate control and a transmission guard. For the tested limits, see [Windows encoding quality](research/WINDOWS_QUALITY.md). Constant-quality encoding remains untested.
+在较旧的 macOS 上，或指定 `--capture avfoundation` 时，FFmpeg 的 AVFoundation 输入以 NV12 格式采集屏幕，`scale_vt` 在 GPU 上将画面等比缩放至 1920 × 1080 以内，CPU 补边居中。`h264_videotoolbox` 编码器通过 `-flags +low_delay` 启用低延迟码率控制。该模式在码流中声明无帧重排，每幅图像都是长期参考帧。VideoToolbox 不写 AUD，由 `h264_metadata` 码流过滤器补入。低延迟模式不接受普通 Baseline，因此 macOS 上的 `--h264-profile baseline` 选择 Constrained Baseline。
 
-See the [research index](research/README.md) for native addresses, packet examples, experiment results, and reproduction scripts. The analysis covers application binaries and USB traffic. The goggles firmware was neither decoded nor modified, and other device models and firmware versions remain untested.
+将关键帧间隔从 1 秒调整为 3 秒时，轻微亮度脉动的周期也随之变化。早期离线帧内刷新实验减小了合成画面在关键帧处的质量下降，但增大了切换场景时的数据突发。Windows 默认组合使用渐进刷新、多遍码率控制和发送前帧大小检查。实测限制见 [Windows 编码质量](research/WINDOWS_QUALITY.md)。恒定质量编码尚未验证。
+
+[研究索引](research/README.md)列出原生函数地址、报文示例、实验结果和复现脚本。本页研究范围为应用二进制文件和 USB 流量，未解码或修改眼镜固件。其他设备与固件的支持范围请查看首页的实测表。

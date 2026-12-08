@@ -1,118 +1,134 @@
-# Measure video delay
+# 测量显示器到眼镜的画面延迟
 
-Film the monitor and one goggle lens in the same high-speed recording. The time between matching changes is the added monitor-to-lens delay.
+<a id="measure-video-delay"></a>
 
-## Measured delay
+简体中文 · [English](LATENCY.en.md) · [返回首页](../README.md)
 
-On Windows, we measured **12.1 ms median added delay** across 20 black/white transitions. The test used native D3D11 capture, DJI Goggles 2 firmware 01.11.00.00, an RTX 5060 Laptop GPU, and a 240 Hz monitor, with no added GPU load. Output was 1920x1080 with a 100 fps encoder target, 20 Mbps limit, and NVENC High/`p4`.
+用同一台高速相机同时拍到显示器和一侧镜片。找到同一次画面变化，两个位置发生变化的时间差就是眼镜相对显示器增加的延迟。下文数据来自上游实验。
 
-The result uses the 50% brightness crossing in a small patch on each display:
+<a id="measured-delay"></a>
 
-| Transitions | Median | Mean | 95th percentile | Range |
+## 已测结果
+
+**Windows 的附加延迟中位数为 12.1 ms**，共统计 20 次黑白切换。实验使用原生 D3D11 采集、固件 01.11.00.00 的 DJI Goggles 2、RTX 5060 Laptop GPU 和 240 Hz 显示器，没有额外的 GPU 负载。输出为 1920 × 1080，编码目标 100 fps，码率上限 20 Mbps，NVENC 使用 High 档次和 `p4` 预设。
+
+两个显示区域各取一小块，按亮度越过各自黑白中点（50%）的时刻计算。
+
+| 切换次数 | 中位数 | 均值 | 第 95 百分位 | 范围 |
 | ---: | ---: | ---: | ---: | --- |
 | 20 | 12.1 ms | 10.3 ms | 16.0 ms | 2.1-16.5 ms |
 
-The Windows desktop CLI uses Windows Graphics Capture. For its results, see [earlier desktop measurements](research/EXPERIMENTS.md#monitor-to-lens-delay).
+Windows 桌面命令行程序使用 Windows 图形捕获。该路径的结果见[早期桌面测量](research/EXPERIMENTS.md#monitor-to-lens-delay)。
 
-Matching the monitor flashes in the 30 fps export to logged source timestamps gave 240.03 stored frames per second of capture time.
+将 30 fps 导出视频中显示器闪烁的时刻与源端日志对齐，得到每秒实际拍摄时间对应 240.03 个保存帧。
 
-On macOS, we measured **10.3 ms median added delay** across 19 black-to-white transitions. The test used ScreenCaptureKit capture, DJI Goggles 2 firmware 01.12.00.00, and an M2 Pro MacBook Pro with its built-in 120 Hz display. Output was 1920x1080 with a 100 fps encoder target and 20 Mbps limit.
+**macOS 的附加延迟中位数为 10.3 ms**，共统计 19 次由黑变白的切换。实验使用 ScreenCaptureKit、固件 01.12.00.00 的 DJI Goggles 2 和配有 120 Hz 内屏的 M2 Pro MacBook Pro。输出为 1920 × 1080，目标 100 fps，码率上限 20 Mbps。
 
-| Transitions | Median | Mean | 95th percentile | Range |
+| 切换次数 | 中位数 | 均值 | 第 95 百分位 | 范围 |
 | ---: | ---: | ---: | ---: | --- |
 | 19 | 10.3 ms | 10.1 ms | 17.3 ms | 3.9-20.3 ms |
 
-In the following sequence, the laptop crosses 50% brightness between frames 584 and 585. The lens crosses at frame 587.4, which gives **10.3 ms**:
+下图中，笔记本屏幕在第 584 与 585 帧之间越过 50% 亮度，镜片在第 587.4 帧越过，时间差为 **10.3 ms**。
 
-![Seven consecutive camera frames show the laptop square brightening at frame 585 and the lens turning white at frames 587 and 588.](images/latency-mac-transition.png)
+![连续七帧中，笔记本上的方块在第 585 帧变亮，镜片在第 587 至 588 帧之间变白。](images/latency-mac-transition.png)
 
-The MacBook display takes about 25 ms to fade from white to black, while the lens changes within about one camera frame:
+MacBook 屏幕从白渐变到黑约需 25 ms，镜片只需约一个相机帧。
 
-![Nine consecutive camera frames show the laptop square fading from frame 3200 to frame 3206, while the lens turns dark at frame 3202.](images/latency-mac-fade.png)
+![连续九帧中，笔记本上的方块从第 3200 帧渐暗至第 3206 帧，镜片在第 3202 帧变暗。](images/latency-mac-fade.png)
 
-White-to-black transitions measure that fade, so the macOS result uses only black-to-white transitions. The 240 fps Slo-mo recording skipped about 13% of its frames, so the analysis timed each frame from its stored timestamp. Pattern transitions were 650 ms apart on average, matching the pattern's 0.65-second cadence.
+由白变黑的测量会受到这段渐变影响，所以 macOS 结果只统计由黑变白。240 fps 慢动作录像约有 13% 的帧缺失，分析时逐帧读取保存的时间戳。图案平均每 650 ms 切换一次，与设定的 0.65 秒一致。
 
-## Count matching transitions
+<a id="count-matching-transitions"></a>
 
-At 240 captured frames per second, one frame step spans about 4.17 ms. Treat the reference frame as frame zero, then count elapsed steps to the matching change in the lens:
+## 对齐同一次变化并数帧
+
+相机以 240 fps 采集时，每经过一帧约为 4.17 ms。把显示器发生变化的那一帧记作零点，数到镜片出现相同变化时经过了多少个帧间隔。
 
 ```text
 delay_ms = (goggles_frame - monitor_frame) * 1000 / capture_fps
 ```
 
-In this sequence, the laptop is fully white at frame 1103. The lens is partly white at frame 1105 and fully white at frame 1106. Three steps give **12.5 ms**:
+下图中，笔记本在第 1103 帧完全变白，镜片在第 1105 帧部分变白，到第 1106 帧完全变白。相差三个帧间隔，即 **12.5 ms**。
 
-![Seven consecutive camera frames show the laptop turning white before the lens. The laptop is fully white at frame 1103 and the lens at frame 1106.](images/latency-full-transition.png)
+![连续七帧中，屏幕和镜片分别在第 1103 和 1106 帧完全变白。](images/latency-full-transition.png)
 
-### Choose one brightness criterion
+<a id="choose-one-brightness-criterion"></a>
 
-Use the same criterion for both displays: a completed change, or a specified point between the dark and bright levels. For automated measurement, sample a patch inside each square and use its local black and white levels. Track the patch if the camera moves.
+### 统一亮度判据
 
-A completion count can differ from a midpoint measurement. In this sequence, the laptop looks fully white at frame 601 and the lens at frame 602, giving one step, or **4.17 ms**:
+两个画面应采用同一种判据，例如完全变亮，或达到黑白两端之间的指定比例。自动测量时，在每个方块内部选取一小块，分别估计当地的黑白电平。相机移动时需要跟踪取样区域。
 
-![Five camera frames show a dim white laptop square at frame 600, full white at frame 601, and a white lens at frame 602.](images/latency-short-transition.png)
+按变化完成时刻和按中点计算可能得到不同结果。下图中，笔记本在第 601 帧看起来已完全变白，镜片在第 602 帧变白。按完成时刻计算相差一帧，即 **4.17 ms**。
 
-The 50% crossings occur at estimated frames 599.60 and 601.50, giving **7.9 ms**. The benchmark uses this midpoint rule for every transition. Fractional frame numbers come from linear interpolation between adjacent brightness samples.
+![五帧画面中，笔记本方块在第 600 帧微亮，第 601 帧全白，镜片在第 602 帧变白。](images/latency-short-transition.png)
 
-The analysis averages grayscale values in a fixed 30x30-pixel monitor patch and a tracked 16x16-pixel lens patch. Local dark and bright levels come from median values 12-40 frames before and after each monitor transition. Each crossing must stay on the new side of the threshold for three frames.
+两处亮度越过 50% 的估计时刻分别为第 599.60 和 601.50 帧，得到 **7.9 ms**。基准测试对每次变化统一采用中点判据。小数帧号由相邻两次亮度采样线性插值得到。
 
-## Record a test
+分析时，显示器采用固定的 30 × 30 像素区域，镜片跟踪 16 × 16 像素区域，各自计算灰度均值。取显示器变化前、后各 12 至 40 帧范围内的中位数作为局部黑白电平。越过阈值后须连续三帧保持在新的一侧。
 
-The supplied desktop test pattern requires FFplay from FFmpeg. On macOS, use the Python interpreter from your virtual environment. To record a measurement, follow these steps:
+<a id="record-a-test"></a>
 
-1. Start the desktop bridge from the repository root:
+## 录制测试视频
+
+仓库附带的测试图案依赖 FFmpeg 中的 FFplay。macOS 请使用虚拟环境里的 Python。
+
+1. 从仓库根目录启动串流。
 
    ```powershell
    python scripts/stream_desktop.py
    ```
 
-2. In another terminal, start the pattern:
+2. 另开终端启动测试图案。
 
    ```powershell
    python scripts/latency_pattern.py
    ```
 
-   If FFplay isn't on your path, pass `--ffplay "FFPLAY_PATH"`. Replace `FFPLAY_PATH` with the executable's path.
+   如果系统找不到 FFplay，请追加 `--ffplay "FFPLAY_PATH"`，将 `FFPLAY_PATH` 替换为可执行文件的完整路径。
 
-3. Put the pattern on the captured display. Confirm that the square changes on both the monitor and the lens.
-4. Select **Slo-mo** at **240 fps** on the camera.
-5. Frame both squares at similar heights in the camera image to reduce rolling-shutter timing differences.
-6. Keep the camera and goggles steady. Lock focus and exposure so neither square is washed out.
-7. Record 20-30 seconds with stream settings and PC activity unchanged.
-8. Transfer the unmodified recording. Messaging apps can transcode videos; for example, [Discord compresses mobile uploads](https://support.discord.com/hc/en-us/articles/9665451164951-Video-Upload-Quality-Settings-on-Mobile-FAQ).
+3. 将测试图案移到正在采集的显示器。确认显示器和镜片中的方块都在变化。
+4. 将相机设为 **240 fps 慢动作**。
+5. 尽量让两个方块在取景画面中处于相同高度，减小滚动快门带来的时间差。
+6. 固定相机和眼镜，锁定焦点与曝光，确保两处亮部均未过曝。
+7. 保持串流设置和电脑负载不变，录制 20 至 30 秒。
+8. 传输原始录像。聊天应用可能转码，例如 [Discord 会压缩手机上传的视频](https://support.discord.com/hc/en-us/articles/9665451164951-Video-Upload-Quality-Settings-on-Mobile-FAQ)。
 
-The supplied pattern changes every 0.65 seconds. The illustrated native-capture test used logged intervals of 0.65-1.35 seconds. The small counter isn't needed for manual counting. Press **Escape** to close the pattern and **Ctrl+C** to stop the bridge.
+附带图案每 0.65 秒切换一次。图示的原生采集测试使用日志记录的 0.65 至 1.35 秒间隔。手工数帧时可忽略小计数器。按 **Esc** 关闭图案，按 **Ctrl+C** 停止串流。
 
-## Verify the timing
+<a id="verify-the-timing"></a>
 
-Inspect the file's stored frame rate before converting frame counts to milliseconds:
+## 核对时间基准
+
+换算毫秒前，先检查文件保存的帧率。
 
 ```powershell
 ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate,r_frame_rate,nb_frames,duration -of default=noprint_wrappers=1 "RECORDING_PATH"
 ```
 
-Replace `RECORDING_PATH` with the video path. A slow-motion export can report 30 fps while preserving 240 captured frames per second. Check the mapping against the pattern's known cadence or logged transition times. Handle speed ramps separately.
+将 `RECORDING_PATH` 换成录像路径。慢动作导出文件可能标注为 30 fps，但每秒拍摄时间仍保存 240 帧。请用已知的图案切换周期或源端日志核对映射关系。变速片段应单独处理。
 
-For constant-speed playback, calculate the delay from playback timestamps:
+播放速度恒定时，可通过播放时间戳计算延迟。
 
 ```text
 delay_ms = (goggles_playback_seconds - monitor_playback_seconds) * playback_speed * 1000
 ```
 
-For example, `playback_speed` is `0.125` at 1/8 speed and `0.1` at 10% speed.
+以原速的 1/8 播放时，`playback_speed` 取 `0.125`。以原速的 10% 播放时取 `0.1`。
 
-Use a viewer that advances one frame at a time. On Windows, this FFplay command adds frame numbers:
+使用可逐帧前进的播放器。在 Windows 上，下面的 FFplay 命令会叠加帧号。
 
 ```powershell
 ffplay -noframedrop -vf "drawtext=fontfile='C\:/Windows/Fonts/consola.ttf':text='%{n}':x=20:y=20:fontsize=40:fontcolor=white:box=1:boxcolor=black" "RECORDING_PATH"
 ```
 
-Press **P** to pause and **S** to advance a frame. Adjust the font path if Windows is installed elsewhere.
+按 **P** 暂停，按 **S** 前进一帧。若 Windows 安装在其他目录，请调整字体路径。
 
-## Report the measurement
+<a id="report-the-measurement"></a>
 
-Measure at least 20 clear transitions, including black-to-white and white-to-black changes. Save each frame pair and report the median, mean, range, and sample count. Include the hardware, capture path, stream command, camera settings, and any playback-speed correction.
+## 记录和解读结果
 
-Share cropped frame sequences with the numerical data. Record excluded transitions and their reason, such as an obscured lens.
+建议采集至少 20 次清晰变化，覆盖黑转白和白转黑。保存每对帧号，报告中位数、均值、范围和样本量。同时列出硬件、采集方式、串流命令、相机设置及播放速度修正。
 
-At 240 fps, the samples are 4.17 ms apart. Exposure, rolling shutter, clipping, and the selected image region affect the crossing time. Interpolation estimates a midpoint between samples; it doesn't provide submillisecond physical accuracy. This test measures display-to-display delay, including scanout and pixel response.
+分享数值时附上裁剪后的连续画面。若剔除了某些切换，请记录原因，例如镜片被遮挡或屏幕渐变过慢。
+
+在 240 fps 下，相邻采样相隔 4.17 ms。曝光、滚动快门、亮度截断和取样区域都会影响过阈时刻。插值只能估计两帧之间的中点，无法保证亚毫秒级物理精度。本测试包含显示扫描和像素响应，衡量的是两个显示端之间的时间差。

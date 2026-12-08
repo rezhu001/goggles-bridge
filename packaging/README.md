@@ -1,27 +1,40 @@
-# Package the desktop app
+# 构建和发布桌面应用
 
-The app is a pywebview window over the stream engine. Its code is in `goggles_bridge/app/`, and its interface is plain HTML, CSS, and JavaScript in `goggles_bridge/app/ui/`.
+<a id="package-the-desktop-app"></a>
 
-## Build on Windows
+简体中文 · [English](README.en.md) · [返回首页](../README.md)
 
-For the bilingual installer, use [Inno Setup 7](https://jrsoftware.org/isdl.php) with `Languages/ChineseSimplified.isl`. Compilers without that file build an English installer. The app itself supports both languages. See the [Chinese guide](../README.zh-CN.md) for testing and installation.
+桌面应用用 pywebview 将串流引擎接入原生窗口。后端位于 `goggles_bridge/app/`，界面使用 HTML、CSS 和 JavaScript，源码位于 `goggles_bridge/app/ui/`。请从仓库根目录执行下列命令。
 
-Install the app's dependencies and PyInstaller. Then run the build script from the repository root:
+<a id="build-on-windows"></a>
+
+## 在 Windows 上打包
+
+双语安装向导需要带 `Languages/ChineseSimplified.isl` 的 [Inno Setup 7](https://jrsoftware.org/isdl.php)。缺少该语言文件时安装向导使用英文，应用本身仍可切换中英文。请确保构建脚本能找到 `ISCC.exe`，必要时将其目录加入 `PATH`。安装和验收步骤见[中文快速指南](../README.zh-CN.md)。
+
+在 Windows 原生 Python 环境中安装应用依赖和 PyInstaller，然后执行构建脚本。
 
 ```powershell
 python -m pip install -r requirements-app.txt pyinstaller==6.22.3
 python packaging/build_windows.py
 ```
 
-The script writes the app folder to `dist/Goggles Bridge/` and the installer to `dist/GogglesBridge-VERSION-Setup.exe`. Without Inno Setup, it builds only the folder. The localized Windows installer uses a separate app ID, install directory, and settings directory. Update checks use releases from the localized fork.
+应用目录为 `dist/Goggles Bridge/`，安装包为 `dist/GogglesBridge-VERSION-Setup.exe`。若找不到 Inno Setup，只生成应用目录。Windows 中文版使用独立的应用标识、安装路径和设置目录。更新检查指向本仓库的正式发布。
 
-The build downloads a pinned FFmpeg build and checks its SHA-256. That build repeats frames when the screen is still. FFmpeg 9.0 and earlier don't.
+脚本会下载指定版本的 FFmpeg 并校验 SHA-256。该构建在桌面静止时会重复输出画面，FFmpeg 9.0 及更早版本不会。
 
-To check that a built app starts, run it with `--self-test`. It opens a hidden window, waits for the interface to draw, and exits with code 0.
+启动自检时传入 `--self-test`。程序打开隐藏窗口，等界面显示后端状态后退出。退出码为 0 表示窗口初始化成功，眼镜出画仍需单独验证。
 
-## Build on macOS
+```powershell
+$p = Start-Process ".\dist\Goggles Bridge\Goggles Bridge.exe" -ArgumentList "--self-test" -Wait -PassThru
+$p.ExitCode
+```
 
-On a Mac with Apple silicon, install the app's dependencies, PyInstaller, and Apple's command-line developer tools. Then run the build script:
+<a id="build-on-macos"></a>
+
+## 在 macOS 上打包
+
+请在使用 Apple 芯片的 Mac 上安装 Apple 命令行开发工具，再使用 python.org 提供的 Python 安装依赖并构建。
 
 ```bash
 python3 -m venv .venv
@@ -29,32 +42,36 @@ python3 -m venv .venv
 .venv/bin/python packaging/build_macos.py
 ```
 
-The script writes `dist/Goggles Bridge.app` and `dist/GogglesBridge-VERSION.dmg`. The app runs on macOS 12.3 and later. Build it with Python from python.org. With Homebrew's Python, the app runs only on the macOS version of the Mac that built it. The app captures and encodes with the ScreenCaptureKit helper, so it doesn't include FFmpeg. The build compiles the helper and a pinned libusb release for macOS 12.3.
+产物为 `dist/Goggles Bridge.app` 和 `dist/GogglesBridge-VERSION.dmg`，目标系统为 macOS 12.3 及以上版本。使用 Homebrew 的 Python 打包时，应用可能只能在构建机所用的系统版本上运行。脚本为 macOS 12.3 编译 ScreenCaptureKit 采集工具和指定版本的 libusb。采集与编码由辅助程序完成，安装包不包含 FFmpeg。
 
-The script signs with the first Developer ID Application certificate in the keychain. To pick another, set `GOGGLES_SIGNING_IDENTITY`. Without a certificate, the app is signed ad hoc, and macOS asks for screen recording permission again after each build. To notarize the disk image, set `GOGGLES_NOTARY_PROFILE` to a `notarytool` keychain profile.
+脚本默认使用钥匙串中第一个 Developer ID Application 证书签名。如需指定证书，设置 `GOGGLES_SIGNING_IDENTITY`。没有证书时使用临时签名，每次重新构建后 macOS 可能再次请求录屏权限。需要公证时，将 `GOGGLES_NOTARY_PROFILE` 设为 `notarytool` 的钥匙串配置名。
 
-To check the built app, run `"dist/Goggles Bridge.app/Contents/MacOS/Goggles Bridge" --self-test`.
+运行 `"dist/Goggles Bridge.app/Contents/MacOS/Goggles Bridge" --self-test` 检查打包后的应用。
 
-## Preview the interface
+<a id="preview-the-interface"></a>
 
-Open `goggles_bridge/app/ui/index.html` in a browser. Opened as a file, the interface runs on simulated data. To hold one state, add `?state=streaming`, `waiting`, `unplugged`, `nodriver`, `noscreen`, or `error`. To see the Mac window, add `&mac`.
+## 预览和测试界面
 
-## Release
+在浏览器中打开 `goggles_bridge/app/ui/index.html`，页面使用模拟数据。可在地址后加 `?state=streaming`，或将状态换成 `waiting`、`unplugged`、`nodriver`、`noscreen`、`error`。追加 `&mac` 可查看 Mac 布局，追加 `&lang=en` 可预览英文。`?state=fresh` 展示首次设置向导。自动化交互测试见[中文指南](../README.zh-CN.md)。
 
-1. On GitHub, go to **Actions > Release**, and then select **Run workflow**.
-2. Enter the version, and then select **Run workflow**. The workflow opens a pull request titled `chore(release): VERSION`.
-3. Merge that pull request. The merge starts the build.
-4. Under **Releases**, open the draft. Write the headline and the **What's Changed** entries, and then select **Publish release**.
+<a id="release"></a>
 
-The app updates only to a release that isn't a pre-release. To publish an update, clear **Set as a pre-release** before you select **Publish release**.
+## 发布版本
 
-To open the pull request, the workflow needs **Allow GitHub Actions to create and approve pull requests** turned on under **Settings > Actions > General**. If GitHub Actions is on the bypass list of the ruleset for `main`, the workflow also merges the pull request and starts the build.
+1. 在 GitHub 打开 **Actions → Release → Run workflow**。
+2. 输入三段数字版本号并运行。若版本与源码不同，工作流会创建修改版本号的合并请求。
+3. 将版本变更合入 `main` 后开始构建。若只需重试已有版本，可直接填写当前版本号。
+4. 到 **Releases** 打开草稿，核对产物和 SHA-256，填写标题及“本版变化”，再选择 **Publish release**。
 
-The build runs when a change to `__version__` in `goggles_bridge/__init__.py` reaches `main`. It builds the Windows installer and the Mac disk image for that version, and attaches both to a draft pre-release. To build the version that the code already has, for example after a failed build, run the workflow again with that version. It fills in their SHA-256 hashes and the pull requests merged since the last release from `.github/RELEASE_TEMPLATE.md`. Publishing the draft creates the version tag.
+应用内更新只识别正式版本。若希望现有用户收到更新，请在发布前取消勾选 **Set as a pre-release**。
 
-To sign and notarize the Mac app, the workflow reads these repository secrets:
+如需由工作流创建合并请求，在 **Settings → Actions → General** 启用 **Allow GitHub Actions to create and approve pull requests**。若 `main` 的规则集允许 GitHub Actions 跳过审查，工作流还会尝试自动合并并启动构建。
 
-- `MACOS_CERTIFICATE`: the Developer ID Application certificate and its private key, exported as a `.p12` file and Base64-encoded.
-- `MACOS_CERTIFICATE_PASSWORD`: the password of the `.p12` file.
-- `NOTARY_KEY`: the contents of an App Store Connect API key file (`.p8`) with the Developer role.
-- `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`: that key's ID and issuer ID.
+当 `goggles_bridge/__init__.py` 中的 `__version__` 改动进入 `main` 时，工作流构建 Windows 安装包和 Mac 磁盘映像，并附到预发布草稿。它使用 `.github/RELEASE_TEMPLATE.md` 填入校验值和上次发布以来合入的请求。正式发布草稿时创建对应的版本标签。仅本地构建 Windows 安装包时，执行上面的 Windows 步骤即可。
+
+自动签名和公证 Mac 应用需要在仓库中配置以下 GitHub Actions 密钥。请勿把密钥写入源码或文档。
+
+- `MACOS_CERTIFICATE` 保存 Developer ID Application 证书及私钥。先导出为 `.p12`，再做 Base64 编码。
+- `MACOS_CERTIFICATE_PASSWORD` 保存 `.p12` 文件的密码。
+- `NOTARY_KEY` 保存具有 Developer 角色的 App Store Connect API 密钥文件（`.p8`）内容。
+- `NOTARY_KEY_ID` 和 `NOTARY_ISSUER_ID` 分别保存密钥 ID 与签发者 ID。

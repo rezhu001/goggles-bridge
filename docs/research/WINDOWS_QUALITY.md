@@ -1,489 +1,254 @@
-# Windows encoding quality
+# Windows 编码画质
 
-These tests compare the original Windows encoder with the quality and pacing
-changes. The quality configuration improves decoded synthetic images and
-reduces median host delay on the tested PC. The headset comparison did not
-establish a noticeable improvement. Panel cadence and optical latency remain
-unverified.
+<a id="windows-encoding-quality"></a>
 
-The frame-size safeguards from [PR #18](https://github.com/Ammaar-Alam/goggles-bridge/pull/18)
-apply to Windows encoding. Defaults adapt to the selected frame rate, and an
-oversized picture triggers an encoder restart without reopening USB.
+简体中文 · [English](WINDOWS_QUALITY.en.md) · [返回首页](../../README.md) · [研究索引](README.md)
 
-## Encoder changes
+这些测试对比上游原始 Windows 编码器与调整画质和出帧节奏后的实现。在受测电脑上，新配置改善了合成素材的解码画质，主机延迟中位数也有所降低。眼镜对照尚未确认可感知的改善，面板显示节奏和光学延迟仍需验证。
 
-At 100 fps, the quality configuration uses NVENC High profile, the `p1` preset, 32 Mbps
-constant bitrate (CBR), quarter-resolution two-pass rate
-control, and gradual intra refresh. Output stays at 1920x1080 and
-100 fps, with a 400,000-bit video buffering verifier (VBV) buffer, no B frames,
-zero output delay, and
-immediate AVI frame delivery. The default recovery interval is three seconds.
-The same encoding settings apply to Desktop Duplication. Windows selects
-24 Mbps at 60 fps, 30 Mbps at 75 fps, and 32 Mbps at 90 or 100 fps.
-The buffer cannot exceed 448,000 bits or two frames of the previous 20 Mbps budget.
-macOS encoding remains unchanged.
+Windows 编码沿用 [PR #18](https://github.com/Ammaar-Alam/goggles-bridge/pull/18) 引入的帧大小检查。默认参数随所选帧率调整。遇到超限画面时，程序重启编码器并保持 USB 连接。
 
-Gradual refresh replaced the recurring instantaneous decoder refresh (IDR)
-pictures that blurred text in the decoded comparison. With gradual refresh
-alone, only the first picture is an IDR. Goggles that miss it show a black
-screen for the rest of the stream, so the encoder also
-[repeats the IDR](#recurring-idr-pictures). The comparisons in
-[Image quality](#image-quality) predate the recurring IDR pictures.
-The buffer setting is not a guaranteed maximum picture size.
-Before transmission, the bridge rejects Windows pictures larger than 56,000 bytes.
-It stops the encoder, discards queued dependent pictures, and starts an encoder
-that supplies a fresh IDR. The USB session and packet sequence remain intact.
-Three oversize events with less than five seconds between successive events
-stop the stream with an error instead of restarting indefinitely.
+<a id="encoder-changes"></a>
 
-Both inspected streams declare three reference frames, three decoded-picture
-buffers, zero reordered frames, and a picture-timing output delay of two ticks.
-Their sequence parameter set (SPS) timing declares 100 fps. These fields do not
-measure receiver delay.
+## 编码器改动
 
-## Image quality
+在 100 fps 下，画质配置使用 NVENC High 档次、`p1` 预设、32 Mbps 恒定码率（CBR）、首遍四分之一分辨率的两遍码率控制和渐进式帧内刷新。输出保持 1920x1080、100 fps，视频缓冲验证器（VBV）的缓冲区为 400,000 位，无 B 帧，输出延迟为零，通过 AVI 立即交付帧。默认恢复间隔为三秒。桌面复制也使用这套编码设置。Windows 在 60 fps 时默认选择 24 Mbps，75 fps 时选择 30 Mbps，90 或 100 fps 时选择 32 Mbps。缓冲区同时受两个上限约束，最多 448,000 位，且不超过以原先 20 Mbps 计算的两帧容量。macOS 编码设置保持不变。
 
-Tests used an RTX 5060 Laptop GPU, driver 610.74, and FFmpeg `0893feba65`.
-Each configuration encoded the same deterministic reference. Peak signal-to-noise
-ratio (PSNR) and structural similarity (SSIM) measure fidelity to that reference.
-Whole-sequence PSNR comes from FFmpeg's final summary, which accumulates mean
-squared pixel error before conversion to decibels. It is not the arithmetic
-mean of per-frame PSNR.
-The original quality comparisons used single-slice refresh. The
-[picture-size comparison](#picture-sizes-during-refresh) evaluates allowing
-multiple slices during refresh.
-The following table compares the original `p4` configuration at 20 Mbps with
-the `p1` quality configuration at 32 Mbps:
+解码对照发现，原来周期性插入的即时解码刷新（IDR）帧会让文字变模糊，因此引入了渐进刷新。单独启用渐进刷新时，只有首帧是 IDR。眼镜如果错过首帧，之后会一直黑屏，因此编码器还会[定期插入 IDR 帧](#recurring-idr-pictures)。下文的[画质对照](#image-quality)在恢复周期性 IDR 之前完成。
 
-| Source | Frames per configuration | P4 PSNR | P1 PSNR | P4 SSIM | P1 SSIM |
+缓冲区设置无法保证每帧大小。桥接程序在发送前拒绝大于 56,000 字节的 Windows 图像，停止编码器，丢弃队列中依赖该帧的图像，再启动编码器获取新的 IDR。USB 会话和包序号保持连续。若连续三次超限且相邻两次间隔均不足五秒，程序报错并停止串流，避免无限重启。
+
+检查的两路码流均声明三个参考帧、三个解码图像缓冲区、零个重排序帧，图像时序输出延迟为两个时钟刻度。序列参数集（SPS）声明 100 fps。这些字段无法直接反映接收端延迟。
+
+<a id="image-quality"></a>
+
+## 画质对照
+
+测试使用 RTX 5060 Laptop GPU、驱动 610.74 和 FFmpeg `0893feba65`。各配置编码同一份可重复生成的参考素材，用峰值信噪比（PSNR）和结构相似性（SSIM）衡量保真度。整段 PSNR 取自 FFmpeg 的最终汇总，先累计像素均方误差再换算为分贝，与逐帧 PSNR 的算术平均值不同。
+
+最初的画质对照使用单切片刷新。[刷新期间的帧大小](#picture-sizes-during-refresh)另行评估允许多切片的效果。下表比较 20 Mbps 的原始 `p4` 配置和 32 Mbps 的 `p1` 画质配置。
+
+| 素材 | 每种配置的帧数 | P4 PSNR | P1 PSNR | P4 SSIM | P1 SSIM |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Moving test pattern | 1,800 | 45.017 dB | 49.354 dB | 0.995329 | 0.997853 |
-| Static text | 1,800 | 43.542 dB | 51.596 dB | 0.999043 | 0.999753 |
-| Moving pattern with abrupt changes | 1,800 | 44.825 dB | 49.055 dB | 0.995369 | 0.997825 |
-| Fine-detail fractal zoom | 600 | 35.600 dB | 38.391 dB | 0.977695 | 0.986324 |
+| 运动测试图案 | 1,800 | 45.017 dB | 49.354 dB | 0.995329 | 0.997853 |
+| 静态文字 | 1,800 | 43.542 dB | 51.596 dB | 0.999043 | 0.999753 |
+| 带突变的运动图案 | 1,800 | 44.825 dB | 49.055 dB | 0.995369 | 0.997825 |
+| 细节丰富的分形缩放 | 600 | 35.600 dB | 38.391 dB | 0.977695 | 0.986324 |
 
-The abrupt-change source inverts colors at frame 211 of each 347-frame cycle,
-then restores them at the next cycle boundary. These transitions do not align
-with the three-second recovery
-interval. All output frames decoded at 1080p with no B frames.
+突变素材以 347 帧为一个周期，在每个周期的第 211 帧反转颜色，在下一周期开始时恢复。切换时刻与三秒恢复间隔错开。所有输出均解码为 1080p，无 B 帧。
 
-At frame 300, text SSIM rises from 0.938979 to 0.999635. This crop compares
-decoded pixels at that frame. The image labels identify each configuration:
+第 300 帧的文字 SSIM 从 0.938979 提高到 0.999635。下图对比该帧解码后的局部像素，图中标注对应的配置。
 
-![The original Windows stream blurs fine text at a periodic keyframe. The quality configuration retains sharp text in the same frame.](../images/windows-quality-pulse.png)
+![原始 Windows 码流在周期性关键帧处使小字模糊，画质配置在同一帧仍保留清晰文字。](../images/windows-quality-pulse.png)
 
-The largest pictures across these four sources were 55,649 bytes for the
-original settings and 42,643 bytes for the quality configuration. Sustained
-motion traffic increases. The
-moving-texture capture test produced approximately 20.9 versus 32.8 Mbps,
-including DUML framing. Smaller observed peak pictures do not eliminate the
-extra transmission cost of larger ordinary pictures.
+四种素材中，原始设置下最大帧为 55,649 字节，画质配置下为 42,643 字节。但持续运动时流量会上升。移动纹理采集测试计入 DUML 封装后，两组分别约为 20.9 和 32.8 Mbps。虽然观察到的峰值帧更小，普通帧增大仍会增加传输开销。
 
-An additional 600-frame comparison at every supported rate improved both
-sequence PSNR and mean SSIM for motion, text, and abrupt changes.
-The baseline uses `p4` at 20 Mbps. The quality configuration uses the defaults
-for each rate, and both encoders use the same buffer cap:
+另在每种支持的帧率下各对照 600 帧。运动、文字和突变素材的整段 PSNR 和平均 SSIM 均提高。基准使用 20 Mbps 的 `p4`，画质配置使用各帧率的默认值，两者缓冲区上限相同。
 
-| Rate | Motion PSNR, P4 to P1 | Text PSNR, P4 to P1 | Abrupt changes PSNR, P4 to P1 |
+| 帧率 | 运动 PSNR，P4 → P1 | 文字 PSNR，P4 → P1 | 突变 PSNR，P4 → P1 |
 | --- | --- | --- | --- |
-| 60 fps | 47.644 to 51.726 dB | 41.678 to 48.559 dB | 47.517 to 51.449 dB |
-| 75 fps | 47.523 to 51.639 dB | 41.740 to 48.553 dB | 47.320 to 51.417 dB |
-| 90 fps | 46.039 to 50.296 dB | 41.285 to 48.021 dB | 45.797 to 50.112 dB |
-| 100 fps | 44.988 to 49.290 dB | 41.919 to 47.138 dB | 44.801 to 49.026 dB |
+| 60 fps | 47.644 → 51.726 dB | 41.678 → 48.559 dB | 47.517 → 51.449 dB |
+| 75 fps | 47.523 → 51.639 dB | 41.740 → 48.553 dB | 47.320 → 51.417 dB |
+| 90 fps | 46.039 → 50.296 dB | 41.285 → 48.021 dB | 45.797 → 50.112 dB |
+| 100 fps | 44.988 → 49.290 dB | 41.919 → 47.138 dB | 44.801 → 49.026 dB |
 
-These clips differ in duration across rates, so compare configurations within
-each row. Individual motion pictures can be larger with the quality configuration.
-The 100 fps motion and text encodes match all 600 pictures from the previously
-measured candidate byte for byte.
+各帧率的片段时长不同，请在同一行内比较配置。画质配置的个别运动帧可能更大。100 fps 下运动和文字两组各 600 帧，与此前测量的候选配置逐字节一致。
 
-At 60 and 75 fps, the fine-detail source also improved, from 37.932 to 39.753 dB
-and from 36.961 to 39.856 dB, respectively. All 4,800 pictures from the quality
-configuration across these eight comparisons fit the 56,000-byte limit.
-The largest was 51,371 bytes.
+在 60 和 75 fps 下，细节丰富的素材也有改善，分别从 37.932 提高到 39.753 dB、从 36.961 提高到 39.856 dB。上述八组对照中，画质配置的 4,800 帧均未超出 56,000 字节限制，最大为 51,371 字节。
 
-These scores measure encoder output before the transmission guard. The baseline
-text encodes produced pictures of 60,525 and 59,137 bytes despite the buffer cap.
-The guard would reject those pictures. Neither the buffer setting nor these
-finite tests guarantee that every possible source fits the limit.
+画质评分使用尚未经过帧大小检查的编码输出。即使限制了缓冲区，基准文字编码仍产生了 60,525 和 59,137 字节的帧，发送时会被拒绝。缓冲区设置和有限样本都无法保证任意素材的所有帧均不超限。
 
-## Desktop Duplication color metadata
+<a id="desktop-duplication-color-metadata"></a>
 
-The `--capture ddagrab` fallback converts BGRA pixels to NV12 with the CPU
-`scale` filter. Tests with FFmpeg `0893feba65` show that its default conversion
-uses BT.601 coefficients but can leave the H.264 color matrix unspecified.
-A fully tagged RGB input instead retains an incorrect RGB matrix label.
-Either result leaves the receiver without an accurate description of the YUV
-conversion. A receiver that assumes BT.709 can display shifted colors.
+## 桌面复制的色彩元数据
 
-The filter explicitly sets `out_color_matrix=bt601`. The
-[FFmpeg scale implementation](https://github.com/FFmpeg/FFmpeg/blob/0893feba65/libavfilter/vf_scale.c#L1006-L1013)
-maps this value to `bt470bg`, while retaining the input's BT.709 primaries and sRGB
-transfer function. The matrix describes the RGB-to-YUV conversion, not the
-display primaries or transfer function. Color range remains unchanged.
+备用采集方式 `--capture ddagrab` 使用 CPU 上的 `scale` 滤镜将 BGRA 像素转换为 NV12。对 FFmpeg `0893feba65` 的测试表明，默认转换采用 BT.601 系数，但 H.264 色彩矩阵可能未指定。如果 RGB 输入的标记齐全，则会错误保留 RGB 矩阵标签。两种情况均无法向接收端准确描述 YUV 转换，若接收端按 BT.709 解释，可能出现偏色。
 
-The [color check](../../tools/research/check_fallback_color.py) generates eight
-RGB swatches at 1920x1080, 2560x1600, and 3840x2160. It tests inferred limited
-range and explicitly tagged full range at 60 and 100 fps. Across 24 encodes,
-all 1,440 pictures decode at 1080p with no B frames and fit the 56,000-byte limit.
-Swatch samples match BT.601 coefficients within one code value. Converted NV12
-pixels and encoded H.264 picture data match byte for byte before and after
-the change. Only the color metadata changes.
+滤镜现显式设置 `out_color_matrix=bt601`。[FFmpeg 的 scale 实现](https://github.com/FFmpeg/FFmpeg/blob/0893feba65/libavfilter/vf_scale.c#L1006-L1013)将此值映射到 `bt470bg`，保留输入的 BT.709 原色和 sRGB 传递函数。矩阵只描述从 RGB 到 YUV 的转换，显示原色和传递函数单独记录。色彩范围保持不变。
 
-A separate Desktop Duplication check captures a 2x2-pixel corner region.
-The original stream has an unspecified matrix; the corrected stream declares
-`bt470bg`. Both retain limited range, BT.709 primaries, and the sRGB transfer
-function. The change adds no processing stage or frame queue. These checks
-do not measure headset color rendering or end-to-end latency.
+[色彩检查工具](../../tools/research/check_fallback_color.py)分别在 1920x1080、2560x1600 和 3840x2160 下生成八种 RGB 色块，在 60 和 100 fps 下测试推断的有限范围与显式标记的全范围。24 次编码共 1,440 帧，均解码为 1080p，无 B 帧，全部符合 56,000 字节限制。色块采样值与 BT.601 系数计算结果相差不超过一个码值。改动前后的 NV12 像素和 H.264 图像数据逐字节一致，只有色彩元数据发生变化。
 
-To reproduce the synthetic checks without screen capture or USB, run:
+另一次桌面复制测试采集屏幕角落 2x2 像素的区域。原始码流未指定矩阵，修正后的码流声明 `bt470bg`。两者均保留有限范围、BT.709 原色和 sRGB 传递函数。改动未增加处理步骤或帧队列。眼镜显色和端到端延迟未在这些测试中测量。
+
+以下命令可复现合成素材检查，无需屏幕采集或 USB。
 
 ```powershell
 python tools/research/check_fallback_color.py --output work/fallback-color
 ```
 
-FFmpeg needs NVENC support and an `ffprobe` executable in the same directory.
-Use `--ffmpeg` to select the executable and choose a new output directory for
-each run. The tool saves generated clips, commands, the FFmpeg hash, decoded
-frame counts, color tags, and sample values.
+FFmpeg 需支持 NVENC，同一目录下应有 `ffprobe` 可执行文件。用 `--ffmpeg` 指定 FFmpeg 路径，每轮选择新的输出目录。工具会保存生成的片段、命令、FFmpeg 哈希、解码帧数、色彩标记和采样值。
 
-## Host timing
+<a id="host-timing"></a>
 
-These runs measured the encoder changes before the capture-pacing change
-described in [Recovery after capture stalls](#recovery-after-capture-stalls).
+## 主机计时
 
-Two runs per configuration captured the monitor region occupied by an owned
-D3D11 test window. The window rendered a moving seeded texture and a timestamp
-protected by a checksum. Each run contained 1,800
-frames. The first 100 were excluded. The loaded condition added an offscreen graphics
-workload. The table gives the range of the two runs' statistics, not confidence
-intervals:
+这组测试测量编码器改动的影响，时间早于[采集中断后的恢复](#recovery-after-capture-stalls)所述的出帧节奏调整。
 
-| Condition | P4 median | P1 median | P4 p95 | P1 p95 |
+每种配置运行两次，采集测试程序自身 D3D11 窗口所在的显示器区域。窗口渲染固定随机种子生成的移动纹理和带校验和的时间戳。每轮 1,800 帧，排除前 100 帧。负载组增加离屏图形任务。下表给出两轮统计值的范围，未计算置信区间。
+
+| 条件 | P4 中位数 | P1 中位数 | P4 p95 | P1 p95 |
 | --- | --- | --- | --- | --- |
-| Moving texture | 9.119-9.186 ms | 7.968-7.988 ms | 9.782-9.937 ms | 8.694-8.724 ms |
-| Moving texture with GPU contention | 11.249-11.405 ms | 10.586-10.692 ms | 17.067-18.864 ms | 18.076-18.160 ms |
+| 移动纹理 | 9.119-9.186 ms | 7.968-7.988 ms | 9.782-9.937 ms | 8.694-8.724 ms |
+| 移动纹理，有 GPU 争用 | 11.249-11.405 ms | 10.586-10.692 ms | 17.067-18.864 ms | 18.076-18.160 ms |
 
-Both configurations delivered approximately 100 encoded packets/s. Under contention,
-the P1 median was lower, but the p95 ranges overlapped and source duplicates
-remained. The synthetic graphics workload completed 237.9-239.9 frames/s with
-the previous settings and 235.6-237.4 with the new settings. Source rendering was 181.7-187.5 versus
-181.7-182.0 frames/s. These results do not measure simulator performance.
+两种配置每秒均交付约 100 个编码包。发生 GPU 争用时，P1 中位数更低，但 p95 范围重叠，仍有重复的源画面。合成图形任务在原配置下每秒完成 237.9-239.9 帧，新配置下为 235.6-237.4 帧。源渲染分别为 181.7-187.5 和 181.7-182.0 fps。这些数据无法直接反映模拟器性能。
 
-Timing ends when a complete encoded packet reaches the host reader. It excludes
-USB transmission and receiver behavior and does not prove unchanged or reduced
-optical latency.
+计时在主机读取器收到完整编码包时结束，不包含 USB 传输和接收端处理，无法确认光学延迟是否保持不变或降低。
 
-The normal bridge and packetizer also carried 900 frames per configuration through a
-simulated USB endpoint. Both streams fully decoded. Checks covered packet checksums,
-frame reconstruction, encoder shutdown, and the actual logged configuration.
-The quality configuration also passed 600-frame bridge and decoding checks
-at each of 60, 75, 90, and 100 fps, including SPS timing and clean shutdown.
-After integration with the frame-size safeguards, all 14,400 reference pictures
-from the paired quality checks reproduced byte for byte. All 7,200 pictures
-from the quality configuration fit the transmission limit.
+还使用实际桥接程序和封包器向模拟 USB 端点发送每组 900 帧，两路码流均可完整解码。检查覆盖包校验和、帧重组、编码器关闭以及日志中记录的实际配置。画质配置还在 60、75、90 和 100 fps 下分别通过了 600 帧桥接和解码检查，包括 SPS 时序和正常退出。加入帧大小检查后，成对画质对照中的 14,400 帧参考图像全部逐字节复现，画质配置的 7,200 帧均符合传输限制。
 
-Encoder recovery tests cover mid-stream and startup oversize events, repeated
-failures, encoder startup failure, cancellation, forced termination, and pipe closure.
-A real NVENC test injects an oversized picture at frame 50. The bridge restarts
-only the encoder and sends 200 pictures through one simulated USB session.
-All 200 pictures decode at 1080p and match the expected reference pictures byte for byte.
-This test does not measure goggles recovery or optical delay.
+编码器恢复测试覆盖串流中途及启动时超限、连续失败、启动失败、取消、强制终止和管道关闭。一次真实 NVENC 测试在第 50 帧注入超限图像，桥接程序仅重启编码器，通过同一模拟 USB 会话发送 200 帧。全部 200 帧都能解码为 1080p，与预期参考图像逐字节一致。该测试未测量眼镜的恢复过程或光学延迟。
 
-## Windows capture ceiling
+<a id="windows-capture-ceiling"></a>
 
-Windows Graphics Capture uses a 1000 fps capture ceiling. The existing frame
-selector limits output to `--fps` before encoding. The encoder configuration,
-resize filter, and frame-size guard remain unchanged. macOS keeps its 240 fps
-capture ceiling, and an explicit `--capture-fps` value overrides the default.
+## Windows 采集帧率上限
 
-The ceiling controls the capture session's minimum update interval and
-FFmpeg's repeated-frame timing. For the implementation, see the
-[FFmpeg Graphics Capture source](https://github.com/FFmpeg/FFmpeg/blob/0893feba65/libavfilter/vsrc_gfxcapture_winrt.cpp).
-The comparison changes this ceiling from 240 to 1000 while keeping the
-bounded-credit selector and each run's encoder target fixed.
+Windows 图形捕获的采集上限为 1000 fps。编码前由现有选帧器将输出限制到 `--fps`。编码配置、缩放滤镜和帧大小检查均保持不变。macOS 保留 240 fps 的采集上限。显式设置 `--capture-fps` 可覆盖默认值。
 
-Tests use an owned D3D11 window with a moving seeded texture and a timestamp
-protected by a checksum. A separate offscreen shader completes 60 workloads/s.
-Each source has two 900-picture runs per configuration in A-B-B-A order.
-The first 100 pictures are excluded from timing. The GPU is an RTX 5060 Laptop
-with driver 610.74 and FFmpeg `0893feba65`.
+该上限控制采集会话的最小更新间隔和 FFmpeg 重复帧的时序，实现见 [FFmpeg 图形捕获源码](https://github.com/FFmpeg/FFmpeg/blob/0893feba65/libavfilter/vsrc_gfxcapture_winrt.cpp)。本对照将上限从 240 调至 1000，各轮均使用同一套限制时间余量的选帧逻辑，编码目标保持不变。
 
-The source and background workload maintain their requested rates in every
-measurement window. Recorded GPU clocks overlap within each comparison.
-At a 100 fps encoder target, the following ranges describe the two runs,
-not confidence intervals.
-Fresh-frame delay starts at source render submission and ends when the host
-receives the first encoded picture with that timestamp:
+测试程序在自己的 D3D11 窗口中显示固定随机种子生成的移动纹理和带校验和的时间戳，另有离屏着色器每秒完成 60 次任务。每种素材按 A-B-B-A 顺序测试，每种配置两轮，每轮 900 帧，计时排除前 100 帧。使用 RTX 5060 Laptop GPU、驱动 610.74 和 FFmpeg `0893feba65`。
 
-| Source | Distinct fps, 240 to 1000 | Fresh median, 240 to 1000 | Fresh p95, 240 to 1000 |
+每个测量时段内，源和后台任务均维持请求的速率。每组对照中记录到的 GPU 时钟范围重叠。下表的编码目标为 100 fps，范围取两轮实测值，未计算置信区间。新帧延迟从源提交渲染开始，到主机首次收到具有该时间戳的编码画面为止。
+
+| 源 | 不同画面帧率，240 → 1000 | 新帧延迟中位数，240 → 1000 | 新帧延迟 p95，240 → 1000 |
 | --- | --- | --- | --- |
-| 1080p at 100 fps | 93.65-95.34 to 99.97-99.98 | 8.63-8.86 to 7.70-7.77 ms | 15.08-15.26 to 11.27-11.39 ms |
-| 1080p at 30 fps | 29.96-30.00 to 29.97-30.00 | 6.93-7.40 to 7.03-7.10 ms | 11.72-11.89 to 7.98-8.23 ms |
-| 2400x1500 at 144 fps | 91.04-93.06 to 99.91-99.92 | 8.19-8.27 to 7.89-7.91 ms | 12.30-13.00 to 11.20-11.25 ms |
+| 1080p，100 fps | 93.65-95.34 → 99.97-99.98 | 8.63-8.86 → 7.70-7.77 ms | 15.08-15.26 → 11.27-11.39 ms |
+| 1080p，30 fps | 29.96-30.00 → 29.97-30.00 | 6.93-7.40 → 7.03-7.10 ms | 11.72-11.89 → 7.98-8.23 ms |
+| 2400x1500，144 fps | 91.04-93.06 → 99.91-99.92 | 8.19-8.27 → 7.89-7.91 ms | 12.30-13.00 → 11.20-11.25 ms |
 
-The 30 fps source retains its distinct frame rate, and median-delay ranges
-overlap. Time-weighted source age also improves in each group. Repeated
-pictures therefore do not account for the reported improvement. All 10,800
-pictures decode, all steady-state timestamp checks pass, and every picture
-fits the 56,000-byte limit. The largest picture is 52,826 bytes.
+30 fps 源的不同画面数基本不变，延迟中位数范围重叠。各组按时间加权的源画面年龄也有改善，因此重复帧无法解释所观察到的收益。全部 10,800 帧均可解码，稳定阶段的时间戳检查全部通过，每帧均小于 56,000 字节，最大为 52,826 字节。
 
-A further 10,800-picture comparison matches source and output rates at 60,
-75, and 90 fps under the same paced GPU workload. These capture-only results
-precede the frame-size guard and exclude encoder recovery delays:
+另有 10,800 帧对照，在相同的定速 GPU 负载下，将源和输出同时设为 60、75 或 90 fps。下表只统计采集阶段的表现，数据取自帧大小检查之前，未计入编码器恢复延迟。
 
-| Source and output target | Distinct fps, 240 to 1000 | Fresh p95, 240 to 1000 |
+| 源和输出目标 | 不同画面帧率，240 → 1000 | 新帧延迟 p95，240 → 1000 |
 | --- | --- | --- |
-| 60 fps | 58.37-59.85 to 60.00 | 12.13-12.34 to 8.14-8.23 ms |
-| 75 fps | 71.53-71.93 to 74.69-75.00 | 11.97-12.33 to 8.96-8.99 ms |
-| 90 fps | 86.44-86.49 to 89.81-90.04 | 13.15-13.71 to 10.68-10.71 ms |
+| 60 fps | 58.37-59.85 → 60.00 | 12.13-12.34 → 8.14-8.23 ms |
+| 75 fps | 71.53-71.93 → 74.69-75.00 | 11.97-12.33 → 8.96-8.99 ms |
+| 90 fps | 86.44-86.49 → 89.81-90.04 | 13.15-13.71 → 10.68-10.71 ms |
 
-At 60 and 75 fps, nine pictures exceed 56,000 bytes across both capture
-ceilings. The largest is 61,614 bytes. All 90 fps pictures fit. The bridge
-rejects oversized pictures and restarts the encoder, so these capture-only
-figures do not establish uninterrupted delivery at the lower rates.
+在 60 和 75 fps 下，两种采集上限合计有九帧超过 56,000 字节，最大为 61,614 字节。90 fps 下均未超限。桥接程序会拒绝超限帧并重启编码器，因此仅凭采集数据无法保证较低帧率下连续出画。
 
-Eight additional runs pass real capture and NVENC output through the bridge
-engine, packetizer, and simulated USB at 60 and 75 fps. All four runs with
-the higher ceiling deliver their requested 900 pictures. With the previous
-ceiling, three runs deliver 900 and one stops at 604 after repeated oversized
-pictures. Each configuration produces four oversize events across its four
-runs. Every run uses one simulated USB session, and all 6,904 delivered
-pictures decode with FFmpeg's `-xerror` check. No oversized picture reaches
-the simulated endpoint. These finite checks verify guard and recovery behavior,
-not the probability of an interruption or goggles recovery.
+另做八轮 60 和 75 fps 测试，将真实采集和 NVENC 输出交给桥接引擎、封包器及模拟 USB。较高上限的四轮均交付目标 900 帧。旧上限下三轮交付 900 帧，另一轮因多次超限在 604 帧后停止。每种配置的四轮合计各有四次超限。每轮只使用一个模拟 USB 会话，交付的 6,904 帧全部通过 FFmpeg `-xerror` 解码检查，模拟端点未收到超限帧。这些有限样本验证了检查和恢复行为，无法估计中断概率，也未验证眼镜的恢复情况。
 
-Higher capture rates can consume more CPU. In the scaled-source comparison,
-encoder-process CPU time rises from 1.45-1.47 to 1.67-1.84 seconds per
-900-picture run. Source and background-workload throughput stay stable in
-that test. This result does not establish unchanged application performance
-on every PC.
+提高采集率可能增加 CPU 占用。在需缩放的素材对照中，每轮 900 帧的编码进程 CPU 用时从 1.45-1.47 秒增至 1.67-1.84 秒。该测试中源和后台任务的吞吐量稳定，其他电脑上的应用性能仍可能变化。
 
-The [per-run results](evidence/capture-ceiling.json) include source and
-workload rates, fresh-frame delay, time-weighted age, and GPU telemetry.
-These are direct-window host measurements with 1 ms source-timestamp
-resolution. They exclude physical USB, goggles decoding, and panel scanout.
-They do not establish headset frame rate or end-to-end latency.
+[逐轮结果](evidence/capture-ceiling.json)包含源及后台任务速率、新帧延迟、按时间加权的画面年龄和 GPU 运行数据。以上均为直接捕获窗口时的主机测量，源时间戳分辨率为 1 ms。未包含物理 USB、眼镜解码和面板扫描，无法确定眼镜的实际帧率或端到端延迟。
 
-## Capture timestamp jitter
+<a id="capture-timestamp-jitter"></a>
 
-Fixed time slots can discard valid frames when capture runs near the target
-rate. In a 600-frame reproduction, alternating timestamp offsets of +0.5 and
--0.5 ms reduced output to 301 distinct frames. This occurred at each target
-rate: 60, 75, 90, and 100 fps. The source contained 600 distinct frames and
-matched the target rate on average.
+## 采集时间戳抖动
 
-The selector instead tracks the next eligible capture timestamp, allowing
-one frame of timing credit. It advances that timestamp by one target interval
-after each selection and resets it to the current timestamp after a gap.
-Credit cannot accumulate during a stall. Faster sources can emit one extra
-startup frame. Subsequent selection stays within the target rate plus one
-frame of burst allowance. The filter adds no wait or frame queue.
+采集速率接近目标时，按固定时间段选帧可能丢弃有效帧。在 600 帧复现测试中，源包含 600 幅不同画面，平均帧率与目标一致。将时间戳交替偏移 +0.5 和 -0.5 ms 后，60、75、90、100 fps 四种目标下均只输出 301 幅不同画面。
 
-The [frame-ID check](../../tools/research/check_frame_pacing.py) covers 252 cases:
-four targets, seven source rates, three jitter phases, and gaps of 0, 20, or
-200 ms. It includes sources 0.1 fps above and below each target. All source
-frames survive when the source rate is at or below the target in these cases.
-Faster sources remain rate-limited, IDs stay ordered and unique, and the first
-frame after each gap passes immediately. These checks exercise the actual
-FFmpeg filter. They do not measure headset delivery or optical latency.
+修正后的选帧器跟踪下一次可接受的采集时间戳，允许一帧的时间余量。每次选中后将该时间戳推进一个目标帧间隔，遇到中断则重置为当前时间戳。停顿期间不会累积余量。高速源启动时可能多输出一帧，此后保持在目标帧率加一帧突发余量之内。滤镜无需等待，也不增加帧队列。
 
-Two controlled 1080p sources also pass through NVENC, the AVI reader, the
-bridge engine, DUML serialization, and simulated USB. Each run supplies 600
-numbered NV12 frames at 100 fps. One source contains a gradient and moving
-rectangle. The other contains a seeded moving fine texture. Both carry a
-frame ID protected by a checksum, which is verified after decoding.
+[帧编号检查](../../tools/research/check_frame_pacing.py)覆盖 252 种情况，包括四种目标、七种源帧率、三种抖动相位以及 0、20 或 200 ms 的间隔。源帧率包含高于和低于各目标 0.1 fps 的情况。在这些用例中，源帧率不高于目标时保留全部源帧，较快的源仍受限。编号有序且唯一，每次中断后的首帧立即通过。测试直接使用实际 FFmpeg 滤镜，未测量眼镜收帧或光学延迟。
 
-With alternating timestamp offsets of ±0.5 ms, both sources deliver 301
-pictures with the fixed-slot selector and all 600 with the corrected selector.
-The corrected streams match the regular-timestamp reference byte for byte.
-All 8,404 pictures across 16 runs decode, the largest picture is 45,716 bytes,
-and no encoder restarts occur.
+另让两种可控的 1080p 素材经过 NVENC、AVI 读取器、桥接引擎、DUML 序列化和模拟 USB。每轮按 100 fps 提供 600 个带编号的 NV12 帧。一种素材为渐变背景上的移动矩形，另一种为固定随机种子生成的移动细纹理。两者均带有校验和保护的帧编号，在解码后核验。
 
-Timing starts when each input frame is submitted and ends at the simulated
-USB write. The comparison uses only frame IDs delivered by both versions,
-excluding the first 100 source frames. Two runs per configuration alternate
-in A-B-B-A order:
+时间戳交替偏移 ±0.5 ms 时，两种素材在固定时间段选帧下都只交付 301 帧，修正后均交付全部 600 帧。修正后的码流与规则时间戳的参考码流逐字节一致。16 轮共 8,404 帧全部可解码，最大为 45,716 字节，没有重启编码器。
 
-| Source with timestamp jitter | Fixed-slot median | Corrected median | Fixed-slot p95 | Corrected p95 |
+计时从提交每个输入帧开始，到模拟 USB 写入为止。排除前 100 个源帧后，仅比较两个版本均交付的帧编号。按 A-B-B-A 顺序交替测试，每种配置两轮。
+
+| 时间戳有抖动的源 | 固定时间段中位数 | 修正后中位数 | 固定时间段 p95 | 修正后 p95 |
 | --- | --- | --- | --- | --- |
-| Gradient and moving rectangle | 3.602-3.648 ms | 3.465-3.486 ms | 4.062-4.063 ms | 3.930-3.942 ms |
-| Moving fine texture | 4.126-4.151 ms | 3.949-3.978 ms | 4.641-4.786 ms | 4.466-4.501 ms |
+| 渐变背景和移动矩形 | 3.602-3.648 ms | 3.465-3.486 ms | 4.062-4.063 ms | 3.930-3.942 ms |
+| 移动细纹理 | 4.126-4.151 ms | 3.949-3.978 ms | 4.641-4.786 ms | 4.466-4.501 ms |
 
-Without timestamp jitter, both versions deliver all frames, timing ranges
-overlap, and the encoded streams are identical. The result establishes
-recovered frames in this controlled case. It does not establish a general
-latency reduction: these runs exclude Windows capture, physical USB, and the
-goggles. Capture can also repeat an unchanged image, so encoded packet counts
-alone do not establish the rate of distinct source images.
+时间戳无抖动时，两个版本都交付全部帧，计时范围重叠，编码码流完全一致。此结果确认了在受控条件下可找回原先丢失的帧。由于未包含 Windows 采集、物理 USB 和眼镜，无法推断一般情况下的延迟变化。采集还可能重复未变化的画面，仅凭编码包数无法得出不同源画面的帧率。
 
-## Recovery after capture stalls
+<a id="recovery-after-capture-stalls"></a>
 
-Graphics Capture can skip timestamps while its consumer is blocked. FFmpeg's
-constant-frame-rate conversion fills that gap with copies of older pictures.
-The Windows Graphics Capture path limits raw frames to the target rate with
-bounded timing credit and assigns consecutive encoder timestamps. It adds no
-frame buffer and does not discard encoded H.264 reference pictures.
+## 采集中断后的恢复
 
-The selection allows half an input timestamp tick for rounding. The `setpts` filter
-also clears the previous frame-duration metadata, which would otherwise cause
-an initial duplicate for a source slower than the encoder target. For details, see the
-[FFmpeg select and setpts reference](https://ffmpeg.org/ffmpeg-filters.html#select_002c-aselect).
-The encoder declares the requested rate. Actual delivery can be lower
-when capture is slower or interrupted.
+下游阻塞时，图形捕获可能跳过一些时间戳，FFmpeg 的恒定帧率转换会复制旧画面填补空缺。Windows 图形捕获在编码前按目标帧率选择原始帧，限制可累积的时间余量，并分配连续的编码时间戳。整个过程无需增加帧缓冲，也不会丢弃已编码的 H.264 参考图像。
 
-The original stall-fix check covered 72 cases: four target rates, three source rates,
-and gaps of 0, 20, or 200 ms, before and after the change. For a source matching
-the target rate, a 200 ms gap previously generated 12, 15, 18, or 20 duplicate
-frames at 60, 75, 90, or 100 fps. The filter generates none and preserves every
-source frame at the tested regular source rates. An isolated
-pacing-filter comparison preserved all 4,800 encoded motion and text pictures
-byte for byte, with the encoder settings held fixed.
+选帧允许半个输入时间戳刻度的舍入误差。`setpts` 滤镜还会清除原有帧时长元数据，否则源比编码目标慢时，开头会产生重复帧。详见 [FFmpeg 的 select 和 setpts 说明](https://ffmpeg.org/ffmpeg-filters.html#select_002c-aselect)。编码器声明请求的帧率，采集较慢或中断时实际交付帧率可能更低。
 
-Direct-window Graphics Capture tests used an owned D3D11 moving texture and
-timestamps protected by checksums. Each run encoded 900 frames with a 100-frame warmup
-and blocked the encoded-output reader for 200 ms after picture 350. Recovery
-means the first of five consecutive valid pictures under 20 ms old after the
-reader resumes. Runs alternated between the original pacing and the filter
-in an A-B-B-A order. The table gives the ranges for two runs per configuration:
+最初的中断修复检查共有 72 种情况，比较改动前后四种目标帧率、三种源帧率和 0、20、200 ms 的间隔。当源和目标帧率一致时，旧实现遇到 200 ms 中断，在 60、75、90、100 fps 下分别生成 12、15、18、20 个重复帧。新滤镜在受测的规则源帧率下没有生成重复帧，并保留了所有源帧。另一次仅对照出帧滤镜的测试固定了编码设置，运动和文字素材共 4,800 个编码帧逐字节一致。
 
-| Target | Original pacing recovery | Filter recovery |
+直接捕获窗口的测试使用程序自身 D3D11 窗口中的移动纹理及带校验和的时间戳。每轮编码 900 帧，前 100 帧预热，在第 350 帧之后阻塞编码输出读取器 200 ms。读取恢复后，找到连续五幅距生成时间均不足 20 ms 的有效画面，以第一幅作为恢复时刻。原实现和新滤镜按 A-B-B-A 交替运行。下表给出每种配置两轮的范围。
+
+| 目标 | 原始节奏恢复耗时 | 滤镜恢复耗时 |
 | --- | --- | --- |
 | 60 fps | 17.3-18.4 ms | 12.6-15.1 ms |
 | 75 fps | 22.7-24.6 ms | 12.3-12.7 ms |
 | 90 fps | 27.5-28.1 ms | 13.1-13.7 ms |
 | 100 fps | 34.2-35.4 ms | 13.5-16.4 ms |
 
-At 100 fps, the next 100 pictures contained 92-93 distinct timestamps before
-the change and 100 after it. Normal-delay ranges overlapped. This is a recovery
-improvement, not a demonstrated reduction in steady latency. A separate 50 ms
-stall comparison showed no consistent improvement. These are direct-window
-host measurements. They exclude USB transmission and the goggles' display path.
+100 fps 下，随后 100 帧中的不同时间戳数量从改动前的 92-93 个增至 100 个。正常阶段的延迟范围重叠，改善主要体现在恢复速度，稳定延迟是否降低仍无定论。另一次 50 ms 停顿对照未见稳定改善。以上为直接捕获窗口的主机测量，不含 USB 传输和眼镜显示。
 
-Reproduce the frame-ID checks without screen capture, a GPU, or USB:
+以下命令可复现帧编号检查，无需屏幕采集、GPU 或 USB。
 
 ```powershell
 python tools/research/check_frame_pacing.py --output work/frame-pacing.json
 ```
 
-Use `--ffmpeg` to select the executable. The results file records the
-commands, binary hash, frame counts, and duplicate counts for every case.
+用 `--ffmpeg` 选择可执行文件。结果文件记录每种情况的命令、二进制文件哈希、帧数和重复帧数。
 
-## Picture sizes during refresh
+<a id="picture-sizes-during-refresh"></a>
 
-Forcing a single slice during gradual refresh can produce pictures that exceed
-the 56,000-byte receiver limit. Windows encoding allows multiple slices during
-refresh. Bitrate, VBV budget, preset, quarter-resolution multipass, and the
-frame-size guard stay unchanged.
+## 刷新期间的帧大小
 
-[NVIDIA documents slice-based refresh](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.1/nvenc-video-encoder-api-prog-guide/index.html).
-In the recorded 600-picture motion comparison, the encoder used three slices
-in 62 pictures and two slices in two pictures. The other 536 pictures had one
-slice. Both modes declared three reference buffers, zero reordered pictures,
-and the same bitrate, VBV budget, and picture-timing output delay.
+渐进刷新时强制使用单切片可能导致帧超过接收端的 56,000 字节限制。Windows 编码允许刷新时使用多切片，码率、VBV 容量、预设、四分之一分辨率多遍编码和帧大小检查均保持不变。
 
-A generated blank-to-detail transition reproduced the overflow without screen
-capture or USB. Each mode encoded 900 pictures. The following results use the
-same GPU, driver, and FFmpeg revision as the quality tests:
+[NVIDIA 文档介绍了按切片刷新的方式](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.1/nvenc-video-encoder-api-prog-guide/index.html)。在留存的 600 帧运动对照中，编码器对 62 帧使用三个切片，对两帧使用两个切片，其余 536 帧使用单切片。两种模式均声明三个参考缓冲区、零个重排序帧，码率、VBV 容量和图像时序输出延迟相同。
 
-| Output setting | Single-slice maximum | Single-slice oversized pictures | Multi-slice maximum | Multi-slice oversized pictures |
+通过生成从空白切换到丰富细节的画面，无需屏幕采集或 USB 即可复现超限。每种模式编码 900 帧，使用与画质测试相同的 GPU、驱动和 FFmpeg 版本。
+
+| 输出设置 | 单切片最大帧 | 单切片超限帧数 | 多切片最大帧 | 多切片超限帧数 |
 | --- | ---: | ---: | ---: | ---: |
-| 75 fps | 59,521 bytes | 9 | 50,975 bytes | 0 |
-| 100 fps | 59,449 bytes | 4 | 42,800 bytes | 0 |
+| 75 fps | 59,521 字节 | 9 | 50,975 字节 | 0 |
+| 100 fps | 59,449 字节 | 4 | 42,800 字节 | 0 |
 
-An owned-window comparison also exercised the production bridge, packetization,
-and recovery logic with simulated USB. Each mode ran twice at every supported
-rate. The target was 900 delivered pictures at 60, 75, and 90 fps, and 1,800 at
-100 fps. Five of eight single-slice runs stopped after repeated oversized
-pictures. All eight multi-slice runs reached their target without an oversized
-picture or encoder restart. Every delivered picture decoded: 14,722 across
-both modes. These finite trials do not establish a general failure rate.
+另一次自有窗口对照使用实际桥接程序、封包和恢复逻辑，并模拟 USB。每种模式在各支持帧率下均运行两次。60、75 和 90 fps 的交付目标为 900 帧，100 fps 的目标为 1,800 帧。单切片八轮中有五轮因反复超限而停止。多切片八轮均达到目标，无超限帧，编码器也未重启。两种模式共交付 14,722 帧，全部可解码。这些有限试验无法推算一般故障率。
 
-The quality comparison covers motion, text, scene changes, movie footage, and
-fine detail at all four rates. All 19,500 pictures decoded and fit the size
-limit. Whole-sequence PSNR changes range from -0.078 to +0.020 dB. Individual
-refresh pictures have larger differences; the
-[recorded evidence](evidence/refresh-slices.json) includes their worst PSNR and
-SSIM changes. Decoded image fidelity changes are small and mixed. The benefit
-is fewer stream interruptions.
+画质对照在四种帧率下覆盖运动、文字、场景切换、电影片段和细节素材。全部 19,500 帧均可解码且未超限。整段 PSNR 变化范围为 -0.078 至 +0.020 dB。个别刷新帧差异较大，[原始记录](evidence/refresh-slices.json)包含 PSNR 和 SSIM 变化最差的情况。解码保真度变化小且有升有降，主要收益是减少串流中断。
 
-Four alternating single/multi/multi/single trials measured host delay under a
-paced GPU workload. Single-slice medians were 6.717 and 6.675 ms; multi-slice
-medians were 6.224 and 6.574 ms. Corresponding 95th percentiles were
-9.172/11.308 and 8.223/9.907 ms. The source and workload maintained about
-100 and 60 fps. These measurements cover source rendering through encoded
-picture delivery to Python on one PC. Physical multi-slice display behavior
-and receiver latency remain unverified.
+在定速 GPU 负载下按单、多、多、单切片顺序测量四轮主机延迟。单切片中位数为 6.717 和 6.675 ms，多切片为 6.224 和 6.574 ms。对应的第 95 百分位分别为 9.172/11.308 和 8.223/9.907 ms。源和负载分别维持约 100 和 60 fps。测量范围仅覆盖同一台 PC 从源渲染到 Python 收到编码画面的过程。多切片在实体眼镜上的显示表现和接收端延迟仍待验证。
 
-A separate detailed-image startup fixture still exceeds the limit in both
-modes. The bridge retains its size guard and bounded restart policy.
+另一个启动时即显示丰富细节的测试样本在两种模式下均会超限，因此桥接程序保留大小检查和有限次数的重启。
 
-To reproduce the generated refresh test, run these commands:
+以下命令可复现合成素材刷新测试。
 
 ```powershell
 python tools/research/check_refresh_frames.py --output work/refresh-100 --fps 100
 python tools/research/check_refresh_frames.py --output work/refresh-75 --fps 75
 ```
 
-The tool requires NVENC and accepts `--ffmpeg` for an executable outside PATH.
-It saves commands, hashes, picture sizes, and decoded-frame checksums in a new
-output directory. It verifies the initial blank frame and repeated detailed
-image before encoding, and reports a failure if multi-slice pictures exceed
-the limit on the tested configuration.
+工具需要 NVENC。若可执行文件不在 PATH 中，可用 `--ffmpeg` 指定。工具在新输出目录中保存命令、哈希、帧大小和解码帧校验和。编码前先核验起始空白帧和重复的细节图像。如果受测配置下多切片图像超限，工具会报告失败。
 
-## Recurring IDR pictures
+<a id="recurring-idr-pictures"></a>
 
-NVENC makes the group of pictures unbounded when gradual refresh is on. A
-1,000-picture encode at 100 fps with gradual refresh alone contained one IDR,
-at the start. A decoder that misses that picture has no later entry point.
-[Issue #27](https://github.com/Ammaar-Alam/goggles-bridge/issues/27) reports the
-resulting black screen. Goggles 2 on firmware 01.11.00.00 reproduced it: a
-30-second stream delivered 2,132 pictures without a USB error or an oversized
-picture, and the display stayed black. With recurring IDR pictures, the same
-goggles displayed the desktop.
+## 周期性 IDR 帧
 
-The encoder forces an IDR at every keyframe interval, three seconds by
-default. During the first interval, it forces one every tenth of a second of
-pictures. The schedule counts pictures, not time. FFmpeg 9.0 and earlier
-deliver a Windows Graphics Capture frame only when the screen changes, and the
-reported still-desktop streams sent 3.2 to 5.2 pictures per second. At that
-rate, 300 pictures take about a minute, and ten take two to three seconds.
+启用渐进刷新后，NVENC 将图像组长度设为无限。仅使用渐进刷新时，以 100 fps 编码的 1,000 帧中只有首帧为 IDR。解码器若错过该帧，后续就没有新的解码起点。[问题 #27](https://github.com/Ammaar-Alam/goggles-bridge/issues/27)记录了由此造成的黑屏。在固件 01.11.00.00 的 Goggles 2 上复现时，串流 30 秒交付 2,132 帧，既无 USB 错误也无超限帧，但持续黑屏。定期插入 IDR 后，同一副眼镜可以显示桌面。
 
-The following table shows the largest picture in generated 10-second to
-15-second encodes. No picture exceeded the 56,000-byte limit:
+编码器每隔一个关键帧间隔强制插入 IDR，默认间隔为三秒。首个间隔内更密集，每隔相当于十分之一秒的帧数插入一次。调度依据为累计帧数。FFmpeg 9.0 及更早版本仅在屏幕变化时交付 Windows 图形捕获帧。已有报告中，静止桌面每秒仅发送 3.2 至 5.2 帧，按此速度累计 300 帧需约一分钟，累计十帧需两到三秒。
 
-| Source | 60 fps | 75 fps | 90 fps | 100 fps |
+下表列出生成 10 至 15 秒编码片段时的最大帧，均未超过 56,000 字节。
+
+| 素材 | 60 fps | 75 fps | 90 fps | 100 fps |
 | --- | ---: | ---: | ---: | ---: |
-| Moving test pattern | 51,156 bytes | 51,124 bytes | 49,157 bytes | 43,860 bytes |
-| Still desktop capture | 52,416 bytes | 52,283 bytes | 50,350 bytes | 45,100 bytes |
+| 运动测试图案 | 51,156 字节 | 51,124 字节 | 49,157 字节 | 43,860 字节 |
+| 静止桌面录屏 | 52,416 字节 | 52,283 字节 | 50,350 字节 | 45,100 字节 |
 
-The still noise image from the [refresh test](#picture-sizes-during-refresh)
-is a known exception. At 100 fps, the picture after each later IDR reached
-77,441 bytes, and the size guard restarts the encoder. A plain group of
-pictures without gradual refresh reached 77,617 bytes on the same source.
-Moving noise exceeds the limit with or without recurring IDR pictures.
+[刷新测试](#picture-sizes-during-refresh)中的静态噪声图是已知例外。在 100 fps 下，除首个 IDR 外，每个 IDR 后的下一帧都达到 77,441 字节，触发大小检查并重启编码器。同一素材采用普通图像组并关闭渐进刷新时达到 77,617 字节。对动态噪声，无论是否周期性插入 IDR 都会超限。
 
-On the still desktop capture at 100 fps, SSIM is 0.9995 between IDR pictures,
-0.9921 at an IDR, and 0.9973 one picture later.
+以 100 fps 编码静止桌面录屏时，两个 IDR 之间的 SSIM 为 0.9995，IDR 当帧为 0.9921，下一帧为 0.9973。
 
-## Reproduce the quality comparison
+<a id="reproduce-the-quality-comparison"></a>
 
-The [comparison tool](../../tools/research/compare_quality.py) uses the actual
-bridge encoder command for the quality configuration. Its baseline uses `p4`
-at 20 Mbps with the same buffer cap, without the pacing filter, gradual refresh,
-or multipass encoding.
-It never opens USB or captures the desktop. FFmpeg needs NVENC support.
-The text source needs Windows Consolas. To compare the synthetic sources, run:
+## 复现画质对照
+
+[对照工具](../../tools/research/compare_quality.py)对画质配置使用桥接程序的实际编码命令。基准组使用 20 Mbps 的 `p4` 和相同缓冲区上限，关闭出帧节奏滤镜、渐进刷新和多遍编码。工具不会打开 USB 或采集桌面。FFmpeg 需支持 NVENC，文字素材还需 Windows 的 Consolas 字体。可用以下命令比较合成素材。
 
 ```powershell
 python tools/research/compare_quality.py --output work/quality-comparison --frames 1800 --sources motion text cuts
 python tools/research/compare_quality.py --output work/detail-comparison --frames 600 --sources detail
 ```
 
-Use `--ffmpeg` if the executable is not on PATH. Choose a new output directory
-for each run. The tool saves its commands, FFmpeg hash, encoded clips, metrics
-logs, and per-frame results. A null PSNR value denotes a lossless frame or
-sequence. The `lossless_frames` field identifies those frames explicitly.
+若可执行文件不在 PATH 中，用 `--ffmpeg` 指定。每轮选择新的输出目录。工具会保存命令、FFmpeg 哈希、编码片段、指标日志和逐帧结果。PSNR 为空表示该帧或整段无损，`lossless_frames` 字段单独列出无损帧。
 
-Use `--fps 60`, `--fps 75`, or `--fps 90` to compare another supported frame rate.
-Hardware comparisons need the same simulator workload and the
-[optical measurement method](../LATENCY.md).
+用 `--fps 60`、`--fps 75` 或 `--fps 90` 比较其他支持的帧率。硬件对照需使用相同的模拟器负载和[光学测量方法](../LATENCY.md)。

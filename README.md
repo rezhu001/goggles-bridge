@@ -1,177 +1,145 @@
 <p align="center">
-  <img src="goggles_bridge/app/ui/icon.svg" width="96" alt="">
+  <img src="goggles_bridge/app/ui/icon.svg" width="88" alt="Goggles Bridge 图标">
 </p>
 
-<h1 align="center">Goggles Bridge</h1>
+# Goggles Bridge 简体中文版
 
-**[简体中文版使用与构建指南](README.zh-CN.md)** · 本分支默认使用简体中文，可切换英文。下方原项目的下载链接指向上游版本。请使用本分支构建的安装包获取中文界面。
+简体中文 · [English](README.en.md)
 
-<p align="center">Your screen, in your DJI goggles.</p>
+通过 USB 把电脑桌面显示在 DJI 飞行眼镜里。模拟器和控制器在电脑上运行，眼镜使用原厂固件。桌面应用默认使用简体中文，可随时切换英文并保存选择。
 
-<p align="center">
-  <a href="https://github.com/Ammaar-Alam/goggles-bridge/releases/latest">Download</a> ·
-  <a href="docs/LATENCY.md">Latency</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
+[快速上手与实机验收](README.zh-CN.md) · [中文版发布](https://github.com/rezhu001/goggles-bridge/releases) · [构建安装包](packaging/README.md) · [研究文档](docs/research/README.md) · [参与开发](CONTRIBUTING.md)
 
-https://github.com/user-attachments/assets/273c06b9-3275-4446-9f38-1e03a633cfc1
+![中文版的显示器、帧率、码率与串流设置](docs/images/app-window-zh-CN.png)
 
-Goggles Bridge streams a Windows or Mac display to DJI Goggles 2 or DJI Goggles Integra over a USB cable. The goggles keep their stock firmware and show the stream in Virtual Flight mode. Your simulator and controller run on the computer.
+*上图为应用的演示模式，版本号、设备状态和性能数据均为模拟值。*
 
-The desktop app for Windows and Mac includes a setup guide and installs updates from its window.
+<a id="supported-goggles"></a>
+<a id="requirements"></a>
 
-At 1080p100, the median monitor-to-lens delay is about 12 ms on Windows and about 10 ms on macOS. For more information, see [Measure video delay](docs/LATENCY.md).
+## 先确认设备和系统
 
-## Supported goggles
+连接后程序会自动识别型号。下表列出[上游项目](https://github.com/Ammaar-Alam/goggles-bridge)有出画记录的组合。不同版本的实测范围见[实验记录](docs/research/EXPERIMENTS.md)。
 
-The bridge detects the model when it connects:
-
-| Goggles | Identity | Tested firmware |
+| 飞行眼镜 | 设备标识 | 已有出画记录的固件 |
 | --- | --- | --- |
-| DJI Goggles 2 | `E3T ZV900` | 01.11.00.00, 01.12.00.00, 01.14.00.00 (latest) |
-| DJI Goggles Integra | `E3T ZV901` | 01.09.00.00 |
+| DJI Goggles 2 | `E3T ZV900` | 01.11.00.00、01.12.00.00、01.14.00.00 |
+| DJI Goggles Integra（飞行眼镜一体版） | `E3T ZV901` | 01.09.00.00 |
 
-## Requirements
+- **Windows** 支持 64 位 Windows 10 / 11。需要支持 NVENC 的 NVIDIA 显卡或支持 AMF 的 AMD 显卡、Microsoft Edge WebView2 运行时和 DJI USB 驱动。
+- **macOS** 桌面应用面向 Apple 芯片和 macOS 12.3 及以上版本。旧系统可按下文从命令行运行。
+- **Ubuntu / WSL** 可用于开发、预览和离线测试。在 Windows 电脑上请从 Windows 启动串流。
 
-On Windows, you need the following hardware and software:
+其他型号的探测记录见 [Goggles 3 兼容性研究](docs/research/GOGGLES3.md)。请以表中已验证的型号安排使用。
 
-- 64-bit Windows and Python 3.10 or later.
-- An NVIDIA GPU with NVENC support, or an AMD GPU with AMF support.
-- FFmpeg with `gfxcapture` and `h264_nvenc`, or `ddagrab` and `h264_amf` for AMD. To install it, run `winget install Gyan.FFmpeg`.
-- [DJI Assistant 2 (Consumer Drones Series)](https://www.dji.com/downloads/softwares/dji-assistant-2-consumer-drones-series), which installs the DJI USB driver 5.0.0.7. See [USB and driver requirements](docs/PROTOCOL.md#usb-and-session).
+<a id="use-the-desktop-app"></a>
 
-Tests used FFmpeg build `2026-11-05-git-0893feba65`, NVIDIA driver 610.74, and AMD driver 32.0.21045.16010 on a Radeon RX 6700 XT.
+## 从安装到出画
 
-If only the AMD driver is installed, the bridge uses AMF with Desktop Duplication (`ddagrab`). Otherwise, it uses NVENC with Graphics Capture (`gfxcapture`). To choose a different encoder or capture method, pass `--encoder` or `--capture`.
+中文安装包请在[本仓库的发布页](https://github.com/rezhu001/goggles-bridge/releases)查找。若尚无对应版本，可按[打包指南](packaging/README.md)自行构建，或直接[从源码运行](#from-source)。[原作者发布的版本](https://github.com/Ammaar-Alam/goggles-bridge/releases)可能只提供英文界面。
 
-On macOS, you need the following:
+### Windows
 
-- macOS and Python 3.10 or later.
-- Apple's command-line developer tools, which build the screen capture helper on the first run.
-- [Homebrew](https://brew.sh), for libusb. Before macOS 12.3, the bridge also needs FFmpeg.
-- A USB-A-to-USB-C cable. If the Mac has only USB-C ports, add a USB-C-to-USB-A adapter. Over a USB-C-to-USB-C cable, the goggles take the USB host role and the Mac can't detect them.
+1. 安装 [DJI Assistant 2（消费机系列）](https://www.dji.com/cn/downloads/softwares/dji-assistant-2-consumer-drones-series) 附带的 USB 驱动。程序核对的是 5.0.0.7 版驱动包中的 64 位 DLL，详见 [USB 接口与会话](docs/PROTOCOL.md#usb-and-session)。
+2. 运行中文版安装程序。安装包内含 Python 和 FFmpeg。本地未签名的构建可能触发 Windows 提示，请核对来源和 SHA-256。若缺少 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，请先安装运行时。
+3. 在开始菜单打开 **Goggles Bridge (zh-CN)**。中文版有独立的安装和设置目录，应用内更新仅查询本仓库的正式发布。可在窗口底部检查更新，发现新版本后点击“更新至”按钮。
 
-The stream script offers to install whatever is missing. Tests used an M2 Pro MacBook Pro with macOS 27.0, Swift 6.4.2, and Homebrew FFmpeg 8.1.1.
+### macOS
 
-## Use the desktop app
+打开 `GogglesBridge-VERSION.dmg`，将应用拖入“应用程序”。按向导授予屏幕录制权限，必要时重新打开应用。若系统询问是否允许连接配件，选择“允许”。
 
-To stream from Windows without installing Python or FFmpeg, use the Goggles Bridge app:
+使用 USB-A 转 USB-C 数据线。只有 USB-C 接口的 Mac 需要搭配 USB-C 转 USB-A 转接头。直接使用双 USB-C 线时，眼镜可能占用 USB 主机角色，导致 Mac 无法识别。
 
-1. Install [DJI Assistant 2 (Consumer Drones Series)](https://www.dji.com/downloads/softwares/dji-assistant-2-consumer-drones-series) for its USB driver.
-2. Download `GogglesBridge-VERSION-Setup.exe` from [Releases](https://github.com/Ammaar-Alam/goggles-bridge/releases), and then run it. The installer isn't signed, so Windows might show a SmartScreen warning.
-3. Open Goggles Bridge, and then follow the setup guide.
+### 连接眼镜
 
-The app requires 64-bit Windows 10 or 11, an NVIDIA or AMD GPU, and the Microsoft Edge WebView2 Runtime, which Windows 11 includes.
+1. 开启眼镜电源，用支持数据传输的 USB 线连接电脑。
+2. 在眼镜中进入 **更多 → 大疆虚拟飞行**（More → DJI Virtual Flight）。
+3. 在应用中选择显示器，保留默认参数，点击 **开始串流**。在所选屏幕移动窗口，确认眼镜内的画面持续更新。
+4. 要切换屏幕或修改参数，先点 **停止串流**。Windows 上也可以给模拟器配置[独立虚拟显示器](docs/VIRTUAL-DISPLAY.md)。
 
-If FFmpeg says your NVIDIA driver is too old, install the newest driver available for your GPU and retry. GTX 1060 and 1080 users whose drivers couldn't run the bundled FFmpeg reported success with `ffmpeg-8.1-full_build.zip` from [Gyan's FFmpeg 8.1 release](https://github.com/GyanD/codexffmpeg/releases/tag/8.1).
+主界面右上角和向导左上角均可切换语言。遇到黑屏、连接中断或驱动提示时，请查看[排查步骤与验收清单](README.zh-CN.md)。界面显示“演示模式”时使用模拟数据。
 
-Extract the ZIP and use its `bin\ffmpeg.exe`:
+[查看上游演示视频](https://github.com/user-attachments/assets/273c06b9-3275-4446-9f38-1e03a633cfc1)
 
-- **App 0.3.0:** Quit Goggles Bridge, replace `ffmpeg\ffmpeg.exe` in the app's installation folder with the extracted executable, and reopen the app.
-- **App built from this source:** In Windows **Environment Variables**, set the user variable `GOGGLES_FFMPEG` to the full path to the extracted executable and restart the app.
-- **Command line:** Pass the full path to the extracted executable with `--ffmpeg`.
+<a id="from-source"></a>
 
-For an optional separate desktop on Windows, install [Virtual Display Driver (VDD)](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases) and follow [Virtual display setup](docs/VIRTUAL-DISPLAY.md).
+## 从源码运行
 
-On a Mac with Apple silicon and macOS 12.3 or later, download `GogglesBridge-VERSION.dmg` from [Releases](https://github.com/Ammaar-Alam/goggles-bridge/releases), and then drag Goggles Bridge to Applications. The setup guide asks for screen recording permission. Connect the goggles with a USB-A-to-USB-C cable.
+需要 Python 3.10 或更新版本。请在仓库根目录执行后续命令。只使用命令行时可将 `requirements-app.txt` 换成 `requirements.txt`。
 
-![The Goggles Bridge window on a Mac, asking for screen recording permission. The numbers are simulated.](docs/images/app-window-mac.png)
-
-To update the app, select **Update to VERSION** at the bottom of the window.
-
-![The Goggles Bridge window while streaming. A drawing shows a computer connected to goggles, next to the stream settings. The numbers are simulated.](docs/images/app-window.png)
-
-To run the app from the repository, install its dependencies and start it:
-
-```powershell
-python -m pip install -r requirements-app.txt
-python scripts/goggles_bridge_app.py
+```bash
+git clone https://github.com/rezhu001/goggles-bridge.git
+cd goggles-bridge
 ```
 
-To build the installer or the Mac app, see the [packaging notes](packaging/README.md).
+Windows 源码运行需要另备 FFmpeg。NVIDIA 路径使用 `gfxcapture` 和 `h264_nvenc`，AMD 路径使用 `ddagrab` 和 `h264_amf`。已安装中文版时也可把环境变量 `GOGGLES_FFMPEG` 指向安装目录下的 `ffmpeg\ffmpeg.exe`。
 
-## Start streaming from the command line
+```powershell
+winget install Gyan.FFmpeg
+python -m venv .venv-win
+.\.venv-win\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv-win\Scripts\python.exe scripts\goggles_bridge_app.py
+```
 
-1. Power on the goggles, connect a USB data cable, and open **More > DJI Virtual Flight**. On a Mac, when macOS asks whether the accessory can connect, select **Allow**.
-2. From the repository root, install the Python dependencies.
+macOS 需要 Apple 命令行开发工具和 [Homebrew](https://brew.sh) 提供的 libusb。旧于 12.3 的系统还需要 FFmpeg，请使用下面的命令行入口。首次运行会编译采集工具。若终端无法采集，请在“系统设置 → 隐私与安全性”中允许终端录制屏幕。
 
-   On Windows, run:
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-app.txt
+.venv/bin/python scripts/goggles_bridge_app.py
+```
 
-   ```powershell
-   python -m pip install -r requirements.txt
-   ```
+<a id="start-streaming"></a>
+<a id="start-streaming-from-the-command-line"></a>
 
-   On macOS, run:
+## 命令行串流
 
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/python -m pip install -r requirements.txt
-   ```
+先在眼镜中开启虚拟飞行。以下示例选择第一台显示器，目标为 90 fps。按 **Ctrl+C** 停止，日志默认保存在 `work/logs/`。
 
-3. Start the stream.
+```powershell
+.\.venv-win\Scripts\python.exe scripts\stream_desktop.py --display 0 --fps 90
+```
 
-   On Windows, run:
+```bash
+.venv/bin/python scripts/stream_desktop.py --display 0 --fps 90
+```
 
-   ```powershell
-   python scripts/stream_desktop.py
-   ```
+macOS 脚本会询问是否安装缺失依赖。Windows 自动查找驱动和 FFmpeg，也可通过 `--dll` 和 `--ffmpeg` 指定完整路径。全部参数见 `python scripts/stream_desktop.py --help`。
 
-   On macOS, run:
-
-   ```bash
-   .venv/bin/python scripts/stream_desktop.py
-   ```
-
-   On Windows, the script finds the DJI driver and FFmpeg automatically. If either is installed somewhere else, pass `--dll` or `--ffmpeg` with the file path.
-
-   On a Mac, the script offers to install anything that's missing, and it builds the screen capture helper on the first run. If the screen can't be captured, go to **System Settings > Privacy & Security** and allow screen recording for your terminal.
-
-The default output is **1920x1080** at a **100 fps encoder target**. Windows uses **32 Mbps**, or automatically selects **24 Mbps at 60 fps** and **30 Mbps at 75 fps**. macOS uses **20 Mbps**. To stop streaming, press **Ctrl+C**. The bridge writes logs to `work/logs/`.
-
-Use these options to adjust the stream:
-
-| Option | Values |
+| 参数 | 含义与可选值 |
 | --- | --- |
-| `--fps` | `60`, `75`, `90`, `100` |
-| `--bitrate-mbps` | `8`, `10`, `12`, `16`, `20`, `24`. On Windows, also `30`, `32`, and `40` |
-| `--display` | Monitor index, starting at `0` |
-| `--hide-cursor` | Hide the mouse pointer |
-| `--capture` | Windows: `gfxcapture` or `ddagrab`. macOS: `screencapturekit` or `avfoundation` |
-| `--encoder` | Windows: `nvenc` or `amf`. The default depends on the installed GPU driver |
+| `--fps` | 目标编码帧率，可选 60、75、90、100 |
+| `--bitrate-mbps` | 码率可选 8、10、12、16、20、24。Windows 另有 30、32、40，受帧率限制 |
+| `--display` | 显示器编号，从 0 开始。图形界面从 1 开始编号 |
+| `--hide-cursor` | 隐藏鼠标指针 |
+| `--capture` | Windows 可选 `gfxcapture` 或 `ddagrab`。macOS 可选 `screencapturekit` 或 `avfoundation` |
+| `--encoder` | Windows 可选 `nvenc` 或 `amf`。仅检测到 AMD 驱动时默认使用 AMF 和桌面复制，其余情况默认使用 NVENC 和图形捕获 |
+| `--keyframe-seconds` | 完整关键帧间隔，可选 1 或 3 秒 |
 
-Run `python scripts/stream_desktop.py --help` for all options.
+## 画质、帧率与延迟
 
-For example, use `python scripts/stream_desktop.py --fps 90` to target 90 fps.
-These values set the stream rate, not the goggles' panel refresh rate. Lower
-rates provide more bits per frame at the same bitrate, but increase the time
-between frames. The 100 fps target has the shortest frame interval.
+默认输出为 1920 × 1080，目标 100 fps。Windows 在 60、75、90 / 100 fps 下的自动码率分别为 24、30、32 Mbps，macOS 默认 20 Mbps。相同码率下，降低帧率可增加每帧可用的数据量，也会拉长帧间隔。眼镜面板实际显示的独立帧数仍需测量。
 
-Windows encoding uses gradual refresh to reduce periodic compression blur. It
-also sends a keyframe every three seconds, and more often in the first three,
-so the goggles can start decoding at any point. To change the interval, use
-`--keyframe-seconds`.
-For details, see the [quality measurements and reproduction steps](docs/research/WINDOWS_QUALITY.md).
+Windows 默认使用渐进刷新来减轻周期性模糊，并每 3 秒发送一个完整关键帧。启动时关键帧更密集，方便眼镜开始解码。FFmpeg 9.0 及更早版本在桌面静止时可能只采集少量帧，画面运动后帧率会回升。详见 [Windows 编码质量与复现方法](docs/research/WINDOWS_QUALITY.md)。
 
-FFmpeg 9.0 and earlier capture a frame only when the screen changes. On a still
-desktop, the bridge then reports only a few frames per second. Motion restores
-the full rate.
+上游 Windows 测试使用过 FFmpeg `2026-11-05-git-0893feba65`、NVIDIA 驱动 610.74，以及配备 AMD 驱动 32.0.21045.16010 的 Radeon RX 6700 XT。Mac 测试使用 M2 Pro MacBook Pro、macOS 27.0、Swift 6.4.2 和 Homebrew FFmpeg 8.1.1。
 
-## Run tests
+上游在 1080p、目标 100 fps 下测得显示器到镜片的附加延迟中位数，Windows 约 12 ms，macOS 约 10 ms。采集方法、显示器和测量口径会影响结果，详见[延迟测量指南](docs/LATENCY.md)。
 
-Run the tests from the repository root:
+若 NVENC 提示驱动过旧，请先更新显卡驱动。部分 GTX 1060 / 1080 用户使用 [FFmpeg 8.1](https://github.com/GyanD/codexffmpeg/releases/tag/8.1) 的 `ffmpeg-8.1-full_build.zip` 后恢复编码。解压后将 `GOGGLES_FFMPEG` 指向 `bin\ffmpeg.exe` 并重启应用，或在命令行使用 `--ffmpeg`。上游旧版 0.3.0 需要退出后替换安装目录内的 `ffmpeg\ffmpeg.exe`。
 
-```powershell
-python -m unittest discover -s tests -v
-```
+<a id="run-tests"></a>
+<a id="contributing"></a>
 
-See the [video-delay measurement guide](docs/LATENCY.md), [PC protocol](docs/PROTOCOL.md), and [reverse-engineering data and tools](docs/research/README.md).
+## 开发与文档
 
-## Contributing
+在安装依赖的 Python 环境中运行 `python -m unittest discover -s tests -v`。浏览器可直接打开 `goggles_bridge/app/ui/index.html` 查看模拟界面。实机测试请单独记录型号、固件和画面表现。
 
-See the [contribution guide](CONTRIBUTING.md) to report bugs, submit changes, or share protocol research.
+- [中文快速指南与实机验收](README.zh-CN.md) · [打包和发布](packaging/README.md) · [贡献与提交规范](CONTRIBUTING.md)
+- [PC 视频协议](docs/PROTOCOL.md) · [实验记录](docs/research/EXPERIMENTS.md) · [研究资料与工具索引](docs/research/README.md)
 
-## License
+<a id="license"></a>
 
-Copyright (C) 2026 Goggles Bridge contributors.
+## 许可
 
-The original code and documentation are licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). Third-party materials retain their own licenses.
+Copyright (C) 2026 Goggles Bridge contributors。原始代码、文档及本仓库修改采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。第三方材料保留各自许可。

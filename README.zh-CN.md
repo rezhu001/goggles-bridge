@@ -1,6 +1,10 @@
-# Goggles Bridge 简体中文版
+# Goggles Bridge 中文版快速指南
 
-通过 USB 把电脑上的一个显示器投到 DJI Goggles 2 或 DJI Goggles Integra（飞行眼镜一体版）。模拟器和控制器继续在电脑上运行，眼镜使用原厂固件。此分支基于 [Goggles Bridge 0.3.2](https://github.com/Ammaar-Alam/goggles-bridge/commit/f15306426c0ba063daec9acf4dfdcf4538f5be69)，面向 Windows 用户。Ubuntu / WSL 可用于开发和离线测试。实际串流请在 Windows 中启动。
+<a id="goggles-bridge-简体中文版"></a>
+
+[中文首页](https://github.com/rezhu001/goggles-bridge) · [English](https://github.com/rezhu001/goggles-bridge/blob/main/README.en.md) · [贡献与提交规范](https://github.com/rezhu001/goggles-bridge/blob/main/CONTRIBUTING.md)
+
+通过 USB 把电脑上的一个显示器投到 DJI Goggles 2 或 DJI Goggles Integra（飞行眼镜一体版）。模拟器和控制器继续在电脑上运行，眼镜使用原厂固件。中文版基于 [Goggles Bridge 0.3.2](https://github.com/Ammaar-Alam/goggles-bridge/commit/f15306426c0ba063daec9acf4dfdcf4538f5be69)，面向 Windows 用户。Ubuntu / WSL 可用于开发和离线测试。实际串流请在 Windows 中启动。
 
 桌面应用默认使用简体中文。主界面右上角或向导左上角可以切换 English / 简体中文，应用会保存选择。命令行帮助、常见报错和运行提示也提供中文。参数名称、设备标识、底层日志和第三方工具输出保留原文。
 
@@ -9,12 +13,12 @@
 需要 64 位 Windows 10 或 11、支持 NVENC 的 NVIDIA 显卡或支持 AMF 的 AMD 显卡，以及 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。安装包内含 Python 和 FFmpeg。
 
 1. 安装 [DJI Assistant 2（消费机系列）](https://www.dji.com/cn/downloads/softwares/dji-assistant-2-consumer-drones-series) 随附的 USB 驱动。已安装并通过检查时可跳过。使用本程序无需登录 DJI 账号或刷写眼镜固件。
-2. 运行本分支构建的 Windows 安装程序，在开始菜单打开 **Goggles Bridge (zh-CN)**。本地构建未签名，请核对文件来源和 SHA-256。
+2. 运行本仓库构建的 Windows 安装程序，在开始菜单打开 **Goggles Bridge (zh-CN)**。本地构建未签名，请核对文件来源和 SHA-256。
 3. 打开眼镜电源，用可传数据的 USB 线直接连接电脑。推荐 USB-A 转 USB-C。在眼镜菜单进入 **更多 → 大疆虚拟飞行**（More → DJI Virtual Flight）。
 4. 在设置向导或主界面选择要显示的屏幕。先使用默认参数，点击 **开始串流**。要更改设置，请先停止串流。
 5. 查看眼镜内是否显示所选屏幕，移动一个窗口确认画面持续更新。结束时点击 **停止串流**。
 
-Windows 中文版使用独立的安装目录和设置目录，可与原版共存。更新检查只查询 [此 Fork 的正式发布](https://github.com/rezhu001/goggles-bridge/releases)。没有发布新版时可从本分支自行构建。原作者发布的安装包可能不包含中文界面。
+Windows 中文版使用独立的安装目录和设置目录，可与原版共存。更新检查只查询 [此 Fork 的正式发布](https://github.com/rezhu001/goggles-bridge/releases)。没有发布新版时可从本仓库自行构建。原作者发布的安装包可能不包含中文界面。
 
 ## 首次接入眼镜时如何验收
 
@@ -39,10 +43,10 @@ Windows 中文版使用独立的安装目录和设置目录，可与原版共存
 
 ## 开发和测试
 
-如需从头获取中文版，请选择汉化分支。
+默认分支 `main` 已包含中文界面和文档。
 
 ```bash
-git clone -b feat/zh-cn https://github.com/rezhu001/goggles-bridge.git
+git clone https://github.com/rezhu001/goggles-bridge.git
 cd goggles-bridge
 ```
 
@@ -91,4 +95,4 @@ $p.ExitCode
 
 构建脚本会下载并校验指定的 FFmpeg。应用目录位于 `dist\Goggles Bridge`，找到编译器时还会在 `dist` 生成安装包。自检返回 0 表示真实桌面窗口已加载后端和界面。眼镜显示、稳定性和断线恢复仍需实机验证。
 
-原项目和本分支遵循 [GPL-3.0-only](https://github.com/rezhu001/goggles-bridge/blob/feat/zh-cn/LICENSE)。第三方组件保留各自许可。更多技术说明见[上游文档](https://github.com/Ammaar-Alam/goggles-bridge)。
+原项目和本仓库遵循 [GPL-3.0-only](https://github.com/rezhu001/goggles-bridge/blob/main/LICENSE)。第三方组件保留各自许可。更多技术说明见[中文研究索引](https://github.com/rezhu001/goggles-bridge/tree/main/docs/research)。

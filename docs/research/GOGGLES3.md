@@ -1,109 +1,125 @@
-# Goggles 3 probe
+# Goggles 3 兼容性探测
 
-The bridge doesn't work with DJI Goggles 3 on the tested firmware. One retail unit answered heartbeat and identity requests, but no module accepted simulator mode, and the goggles displayed no test video. This page lists the reported Goggles 3 USB details, the probe results, and how to run [`probe_goggles.py`](../../tools/research/probe_goggles.py) on other firmware versions or models.
+<a id="goggles-3-probe"></a>
 
-## Reported details
+简体中文 · [English](GOGGLES3.en.md) · [返回首页](../../README.md) · [研究索引](README.md)
 
-The [Goggles 3 engineering-unit work](https://github.com/ggurov/dji-goggles3-display-unit) describes retail and engineering units over USB. It reports the following values:
+**在已测固件上，DJI Goggles 3 无法通过本程序出画。** 一台零售版设备回应了心跳和标识查询，但没有模块接受模拟器模式，镜片也未显示测试视频。本页记录 USB 特征、探测结果，以及如何用 [`probe_goggles.py`](../../tools/research/probe_goggles.py)检查其他固件或型号。
 
-| Item | Goggles 2 (tested here) | Goggles 3 (reported) |
+<a id="reported-details"></a>
+
+## 已有资料
+
+[Goggles 3 工程机研究](https://github.com/ggurov/dji-goggles3-display-unit)记录了零售机和工程机的 USB 行为。下表区分本项目实测值与外部报告。
+
+| 项目 | Goggles 2（实测） | Goggles 3（外部报告） |
 | --- | --- | --- |
-| Identity | `E3T ZV900` | `E3T ZV902` (`product_type` `e3t_zv902`) |
+| 标识 | `E3T ZV900` | `E3T ZV902`（`product_type` 为 `e3t_zv902`） |
 | VID:PID | `2ca3:0020` | `2ca3:0020` |
-| Vendor interfaces | MI03–MI07, `ff/43/01` | MI03–MI07 vendor; DJI Assistant uses MI04, endpoints `04`/`85` |
-| System address | `28/1` | `28/1` (`0x1C01`) |
-| Processor | E3T | E3T on a Unisoc AArch64 platform |
+| 厂商接口 | MI03–MI07，`ff/43/01` | MI03–MI07 为厂商接口，DJI Assistant 使用 MI04 和端点 `04` / `85` |
+| 系统地址 | `28/1` | `28/1`（`0x1C01`） |
+| 处理器 | E3T | 紫光展锐 AArch64 平台上的 E3T |
 
-Retail Goggles 3 units have no ADB, so MI04 is their only host access. The Goggles 3 release notes from v01.00.0100 to v01.00.0900 mention no Virtual Flight or simulator support. The Wireless Streaming feature in v01.00.0200 works with DJI Fly. It appears to share the goggles' view with a phone, not to accept video input.
+零售版 Goggles 3 没有 ADB，相关研究通过 MI04 与主机通信。v01.00.0100 至 v01.00.0900 的发布说明均未提及虚拟飞行或模拟器支持。v01.00.0200 增加的无线串流配合 DJI Fly 使用，从现有资料看，方向是把眼镜画面分享给手机。
 
-## What the bridge needs
+<a id="what-the-bridge-needs"></a>
 
-The bridge needs three things from the goggles. The tested Goggles 3 meets only the first:
+## 串流所需条件
 
-- MI04 matches the tested descriptor: class `ff/43/01`, two bulk endpoints, and high-speed 512-byte packets. Goggles 3 matches it.
-- The goggles accept simulator mode `0b/1a` from `10/1` to `28/0`. On Goggles 2, the bridge sends this request while the goggles show **More > DJI Virtual Flight**. The tested Goggles 3 has no such menu entry, and no module accepted the request.
-- The goggles decode and display V1 `0b/53` video. The tested Goggles 3 displayed nothing, even when the probe sent video without simulator mode.
+程序依赖以下三项能力。实测的 Goggles 3 仅满足第一项。
 
-## Results
+- MI04 描述符匹配，接口类为 `ff/43/01`，有两个批量端点，高速模式最大包长为 512 字节。Goggles 3 符合。
+- 眼镜接受从 `10/1` 到 `28/0` 的模拟器模式请求 `0b/1a`。Goggles 2 在 **更多 → 大疆虚拟飞行** 界面接受该请求。受测 Goggles 3 没有此菜单，也没有模块接受请求。
+- 眼镜解码并显示 V1 `0b/53` 视频。即使跳过模拟器模式直接发送测试画面，受测 Goggles 3 仍未出画。
 
-On November 8, 2026, the probe ran from Linux over SSH against one retail Goggles 3. Its identity was `E3T ZV902 AC Feb 20 2025|04:26:31`, and it ran firmware 01.00.08.00. Its menu had no Virtual Flight entry. The results were the following:
+<a id="results"></a>
 
-| Step | Result |
+## 实测结果
+
+2026 年 11 月 8 日，上游通过 SSH 在 Linux 上探测一台零售版 Goggles 3。设备标识为 `E3T ZV902 AC Feb 20 2025|04:26:31`，固件为 01.00.08.00，菜单中没有虚拟飞行入口。
+
+| 步骤 | 结果 |
 | --- | --- |
-| Descriptors | `2ca3:0020`, USB 2.10, high speed. MI04 `ff/43/01` with `0x04/512` and `0x85/512` matches the tested profile |
-| Heartbeat and identity | `E3T ZV902 AC Feb 20 2025\|04:26:31` from `28/1`. Heartbeats from `28/0` answered 29 of 29 requests in 15 seconds. `28/5` sent a `00/81` advertisement every second with `ZV902` in the payload, as Goggles 2 does |
-| Simulator mode `0b/1a` to `28/0` | No reply after three attempts, and the display didn't change. Heartbeats kept being answered |
-| Route scan, after a restart | Identity answered `00` only from `28/1`. `28/0`, `28/2`, `28/3`, `28/4`, and `28/5` answered `e0`, and `28/6` and `28/7` didn't answer. Simulator mode got `e0` from `28/1`, `28/2`, and `28/4` and no reply from `28/0` |
-| Forced video, after a restart | 601 test pictures at 30 fps over 20 seconds, with no USB error. Heartbeats kept being answered. No other reply arrived, and the display didn't change |
-| **OTG wired connection** turned on, same USB-A-to-USB-C cable to the PC | Byte-identical configuration descriptor, `00/81` advertisements, and route scan replies |
+| 描述符 | `2ca3:0020`，USB 2.10，高速。MI04 为 `ff/43/01`，端点 `0x04/512` 和 `0x85/512` 与已测配置一致 |
+| 心跳和标识 | `E3T ZV902 AC Feb 20 2025\|04:26:31` 来自 `28/1`。`28/0` 在 15 秒内响应了全部 29 次心跳。与 Goggles 2 类似，`28/5` 每秒发送一次 `00/81` 通告，载荷含 `ZV902` |
+| 向 `28/0` 发送模拟器模式 `0b/1a` | 三次尝试均无应答，画面不变，心跳仍有应答 |
+| 重启后扫描路由 | 只有 `28/1` 对标识查询返回 `00`。`28/0`、`28/2`、`28/3`、`28/4`、`28/5` 返回 `e0`，`28/6` 和 `28/7` 无应答。模拟器模式请求在 `28/1`、`28/2` 和 `28/4` 收到 `e0`，`28/0` 无应答 |
+| 重启后直接发送视频 | 以 30 fps 在 20 秒内发送 601 幅测试画面，无 USB 错误。只有心跳应答，显示未变化 |
+| 开启 **OTG 有线连接**，沿用同一根 USB-A 转 USB-C 线连接电脑 | 配置描述符、`00/81` 通告和路由扫描应答逐字节相同 |
 
-Goggles 2 answers `0b` requests even when it rejects them, with status `e0` or `d6`. On this Goggles 3, `e0` also answers identity requests to modules other than `28/1`, so it probably means that the module doesn't support the request. MI04 accepted video writes without error, but the goggles displayed nothing. On this firmware, the Goggles 2 PC route reaches no video input. Other firmware versions are untested.
+Goggles 2 即使拒绝 `0b` 请求也会返回 `e0` 或 `d6`。在这台 Goggles 3 上，除 `28/1` 之外的模块也会对标识查询返回 `e0`，因此该状态可能表示模块不支持请求。MI04 写入视频时没有报错，但镜片没有显示。按当前记录，Goggles 2 的电脑端路径无法在该固件上输入视频。其他固件尚未验证。
 
-## Run the probe
+<a id="run-the-probe"></a>
 
-The probe uses the bridge's USB transport, so it runs on Windows, macOS, or Linux. The Goggles 3 results come from Linux. On Linux, install the udev rule first so that libusb can claim MI04 without root:
+## 运行探测工具
+
+探测工具沿用项目的 USB 传输层，可在 Windows、macOS 或 Linux 上运行。上述结果来自 Linux。在 Linux 上先安装 udev 规则，让普通用户可通过 libusb 占用 MI04。
 
 ```bash
 sudo cp scripts/linux/60-dji-goggles.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-The rule gives access to a local desktop session through `uaccess` and to members of the `plugdev` group, which also covers SSH sessions. On distributions without `plugdev`, create that group or change the `GROUP` value.
+该规则通过 `uaccess` 授权本地桌面会话，也允许 `plugdev` 组成员访问，因而适用于 SSH 会话。若发行版没有 `plugdev` 组，可创建该组或修改规则中的 `GROUP` 值。
 
-Close DJI Assistant, power on the goggles, and connect a USB data cable. Then run each step separately, and check the output before you go on:
+关闭 DJI Assistant，打开眼镜电源并接入 USB 数据线。逐步运行下列命令，每步先检查输出再继续。
 
 ```bash
-# Step 1: descriptors only
+# 第一步只读描述符
 .venv/bin/python tools/research/probe_goggles.py --descriptors-only
-# Step 2: heartbeats and identity, display mode unchanged
+# 第二步检查心跳和身份，保持显示模式不变
 .venv/bin/python tools/research/probe_goggles.py
-# Step 3: also send simulator mode 0b/1a
+# 第三步再发送模拟器模式请求 0b/1a
 .venv/bin/python tools/research/probe_goggles.py --simulator
-# Step 4: also send the synthetic test picture at 30 fps for 20 seconds
+# 第四步再以 30 fps 发送合成测试画面，持续 20 秒
 .venv/bin/python tools/research/probe_goggles.py --simulator --test-video --seconds 20
 ```
 
-Each run writes a new JSON Lines log to `work/probe/`. The log holds descriptors, the bytes sent and received, decoded packet fields, state changes, and a final `result` row. Step 2 stops in the `identified` state and keeps sending heartbeats. Step 3 reports the status byte from the goggles: `00` means success, and any other value means a rejection. Step 4 sends the [synthetic test frame](evidence/synthetic-frame.h264), a static `testsrc2` picture. Watch the lenses for it.
+每次运行在 `work/probe/` 下新建一份 JSON Lines 日志，记录描述符、收发字节、解码字段、状态变化及最后一条 `result` 记录。第二步停在 `identified` 状态并持续发送心跳。第三步报告眼镜返回的状态字节，`00` 表示成功，其余值表示拒绝。第四步发送[合成测试帧](evidence/synthetic-frame.h264)，即静态 `testsrc2` 图案。请直接观察镜片。
 
-If simulator mode gets no reply, run the follow-up checks. To keep an earlier request from affecting the result, restart the goggles before each check:
+若模拟器模式无应答，可继续以下检查。为隔离前一次请求的影响，每项检查前都重新启动眼镜。
 
 ```bash
-# Identity to 28/0-28/7, then simulator mode to each module that answered
+# 向 28/0-28/7 请求身份，再向每个回复的模块请求模拟器模式
 .venv/bin/python tools/research/probe_goggles.py --scan
-# Test picture without simulator mode; watch the lenses
+# 不请求模拟器模式，直接发送测试画面并观察目镜
 .venv/bin/python tools/research/probe_goggles.py --force-video --seconds 20
 ```
 
-## Android phone and OTG wired connection
+<a id="android-phone-and-otg-wired-connection"></a>
 
-On Goggles 2, mobile Virtual Flight reverses the PC roles: the goggles are the USB host, and the phone runs in Android Open Accessory (AOA) mode as `DJI / com.dji.logiclink` or `DJI / com.dji.link`. For more information, see the [mobile protocol](MOBILE_PROTOCOL.md). These tests checked whether the Goggles 3 **OTG wired connection** setting gives the same arrangement.
+## Android 手机与 OTG 有线连接
 
-The tests ran over wireless adb, with the goggles plugged into the phone's USB-C port. Each test recorded the phone's USB state, asked the phone's port for the device role, and then restored the original roles:
+Goggles 2 使用移动版虚拟飞行时，USB 角色与连接电脑时相反。眼镜作为主机，手机在 Android Open Accessory（AOA）模式下以 `DJI / com.dji.logiclink` 或 `DJI / com.dji.link` 通信。详见[移动端协议](MOBILE_PROTOCOL.md)。下面的实验检查 Goggles 3 开启 **OTG 有线连接** 后能否采用相同角色。
+
+测试通过无线 adb 执行，眼镜插入手机 USB-C 端口。每次先记录手机的 USB 状态，再请求将手机端口切换到设备角色，最后恢复初始角色。
 
 ```bash
-# Record the port ID and the current power and data roles
+# 记录端口 ID 和当前的供电、数据角色
 adb shell dumpsys usb
-# Ask for the device data role, so that the goggles get the host role
+# 请求设备数据角色，让眼镜充当主机
 adb shell dumpsys usb set-port-roles PORT_ID source device
-# Also ask for a power-role swap, so that the goggles power the phone
+# 同时请求切换供电角色，让眼镜给手机供电
 adb shell dumpsys usb set-port-roles PORT_ID sink device
-# Restore the original roles
+# 恢复原有角色
 adb shell dumpsys usb set-port-roles PORT_ID source host
 ```
 
-Replace `PORT_ID` with the port ID from the `usb_ports` section of the `dumpsys usb` output. To see why a role switch failed, check `adb logcat` for USB lines.
+将 `PORT_ID` 替换为 `dumpsys usb` 输出中 `usb_ports` 一节列出的端口 ID。若角色切换失败，可检查 `adb logcat` 的 USB 相关日志。
 
-On November 8, 2026, the same goggles were tested with **OTG wired connection** turned on and a OnePlus CPH2653 running Android 16:
+2026 年 11 月 8 日，同一台眼镜开启 **OTG 有线连接**，与运行 Android 16 的 OnePlus CPH2653 配对测试。
 
-| Test | Result |
+| 测试 | 结果 |
 | --- | --- |
-| Connected | The phone was the host and source (`dfp`, `source`/`host`). The goggles enumerated as `2ca3:0020`, `DJI` / `Goggles3-<serial>`, configuration `rndis,mass_storage,bulk,acm`, with the same eight interfaces as on the PC. No accessory was reported |
-| Phone requests `source`/`device` | The phone's USB hardware abstraction layer (HAL) logged `Role switch failed while writing to file` for `data_role`. The port stayed `host` |
-| Phone requests `sink`/`device` | The power-role and data-role writes both failed. The port stayed `source`/`host` |
-| Restore | The port reported `source`/`host` again, and the goggles stayed enumerated |
+| 接入 | 手机为主机并供电（`dfp`，`source` / `host`）。眼镜枚举为 `2ca3:0020`、`DJI` / `Goggles3-<serial>`，配置为 `rndis,mass_storage,bulk,acm`，与电脑端相同的 8 个接口均出现。没有报告配件 |
+| 手机请求 `source` / `device` | 手机 USB 硬件抽象层（HAL）对 `data_role` 记录 `Role switch failed while writing to file`，端口保持 `host` |
+| 手机请求 `sink` / `device` | 电源和数据角色写入均失败，端口保持 `source` / `host` |
+| 恢复 | 端口再次报告 `source` / `host`，眼镜仍处于已枚举状态 |
 
-The phone port reports that it can change both roles, so the goggles probably rejected the swaps or don't support them. That's an inference, because USB Power Delivery traffic wasn't captured. With **OTG wired connection** turned on, the goggles act as a USB device with the PC interface, not as an AOA host. The mobile Virtual Flight transport therefore isn't available. The Android Virtual Flight app wasn't installed.
+手机端口报告两种角色都可切换，据此推测眼镜拒绝或不支持交换。实验未抓取 USB Power Delivery 流量，无法确认原因。在该组合下，开启 **OTG 有线连接** 后，眼镜仍以电脑接口的 USB 设备角色工作，无法充当 AOA 主机，因此不能使用移动版虚拟飞行的传输方式。测试时没有安装 Android 版虚拟飞行应用。
 
-## Report results
+<a id="report-results"></a>
 
-Include the goggles firmware version, the operating system, the commands that you ran, and the logs. The identity reply can include a build date. The probe doesn't read string descriptors, so its logs contain no serial numbers. On Android, `dumpsys usb` and logcat show the serial in the goggles' product name, for example `Goggles3-SERIAL`. Before you share any logs, remove the serial and check them for other personal information.
+## 如何报告结果
+
+请提供固件、操作系统、执行命令和日志。标识应答可能包含构建日期。探测工具不读取字符串描述符，因此其日志不记录序列号。Android 的 `dumpsys usb` 和 logcat 会在产品名中显示序列号，例如 `Goggles3-SERIAL`。分享前请去除序列号并检查其他个人信息。

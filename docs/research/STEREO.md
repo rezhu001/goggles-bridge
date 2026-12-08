@@ -1,103 +1,117 @@
-# Stereo and head tracking
+# 立体显示与头部追踪
 
-The bridge sends one 1920x1080 picture, and both lenses show it. PC VR needs two more things from the goggles: a different picture for each eye, and the head orientation. On stock Goggles 2 firmware, both panels show the same picture, and no way to read head orientation over USB has been found. The tested layouts and stereo metadata both produced the same picture in each eye.
+<a id="stereo-and-head-tracking"></a>
 
-## Hardware
+简体中文 · [English](STEREO.en.md) · [返回首页](../../README.md) · [研究索引](README.md)
 
-DJI's [specifications](https://www.dji.com/support/product/goggles-2) list, for each screen, a 0.49-inch 1920x1080 display at up to 100 Hz with a 51° field of view. The interpupillary distance range is 56 to 72 mm and the diopter range is -8.0 to +2.0. SeeYA Technology [states](https://www.seeya-tech.com/en/html/news/4037.html) that it is the exclusive supplier of these micro-OLED panels. Its [0.49-inch 1920x1080 panels](https://www.seeya-tech.com/en/html/products/3971.html) use a MIPI interface; the exact variant, lane count, and maximum refresh rate are not published.
+程序发送一幅 1920 × 1080 画面，两侧镜片显示相同内容。电脑 VR 还需要左右眼独立画面和头部姿态。已测的原厂 Goggles 2 固件在不同布局和立体元数据实验中始终双眼同画，尚未找到通过 USB 读取头部姿态的方法。
 
-[Teardown photos](https://fpvwiki.co.uk/dji-goggles-2) show these parts:
+<a id="hardware"></a>
 
-| Part | Marking or observation |
+## 硬件
+
+据 DJI [规格表](https://www.dji.com/support/product/goggles-2)，每眼使用一块 0.49 英寸、1920 × 1080 的屏幕，最高 100 Hz，视场角 51°。瞳距范围 56 至 72 mm，屈光度范围 -8.0 至 +2.0。视涯科技（SeeYA Technology）[表示](https://www.seeya-tech.com/en/html/news/4037.html)其独家供应这批微型 OLED 面板。其 [0.49 英寸 1920 × 1080 面板](https://www.seeya-tech.com/en/html/products/3971.html)使用 MIPI 接口，具体型号、通道数量和最高刷新率未公布。
+
+[拆机照片](https://fpvwiki.co.uk/dji-goggles-2)显示了以下部件。
+
+| 部件 | 标记或观察结果 |
 | --- | --- |
-| DJI P1 | `P1 V10R03`, next to Samsung DDR4 `K4A4G165WF`. Community sources describe it as the OcuSync 3 radio modem |
-| DJI E3T | `E3T V10R05`, with its own memory. Community sources describe it as the media processor for the operating system and video. The PC identity reply names it: `E3T ZV900` |
-| Radio | Two `IE1000` chips with four antenna connectors |
-| Storage | Samsung eMMC `KLM8G1GETF` |
-| Displays | Each panel and lens sits in its own sliding carriage, with its own cable to the main board |
+| DJI P1 | `P1 V10R03`，旁边是三星 DDR4 `K4A4G165WF`。社区资料称其为 OcuSync 3 无线调制解调器 |
+| DJI E3T | `E3T V10R05`，有独立内存。社区资料称其负责操作系统和视频处理。电脑端标识应答中出现 `E3T ZV900` |
+| 射频 | 两颗 `IE1000` 芯片，四个天线接口 |
+| 存储 | 三星 eMMC `KLM8G1GETF` |
+| 显示 | 每侧面板和镜片各有滑动支架，并通过独立线缆连接主板 |
 
-Each eye therefore has a separate panel with its own link. The photos do not show whether the E3T has two independent display outputs or drives both panels from one image. In either case, the firmware decides what each panel shows. Goggles 2 firmware (`zv900`) is signed with a 3072-bit key and encrypted with a key that is not public ([dji-firmware-tools](https://github.com/o-gs/dji-firmware-tools/blob/master/dji_imah_fwsig.py)). No modified firmware was tested.
+每眼有独立面板和线路。仅凭照片无法判断 E3T 是否提供两路独立显示输出，或把同一幅画面送到两块面板。各面板显示的内容仍取决于固件。Goggles 2 固件（`zv900`）使用 3,072 位密钥签名，加密密钥未公开，见 [dji-firmware-tools](https://github.com/o-gs/dji-firmware-tools/blob/master/dji_imah_fwsig.py)。本研究未测试修改过的固件。
 
-The 51° field of view is about half that of typical PC VR headsets, so even a stereo picture would look like a window rather than surround the user.
+51° 视场角约为常见电脑 VR 头显的一半，即使能显示立体画面，视觉范围也更接近面前的一扇窗口。
 
-The goggles also have head tracking: with supported aircraft, head movement turns the aircraft and tilts the gimbal. The goggles Shortcut Menu turns it on ([manual](https://dl.djicdn.com/downloads/DJI_Goggles_2/20221117/DJI_Goggles_2_User_Manual_v1.0_en.pdf), page 36). The goggles therefore contain an orientation sensor. No DJI document says how its data leaves the goggles, apart from the radio link to the aircraft.
+眼镜还支持头部追踪。配合支持的飞行器，头部运动可改变飞行器转向和云台俯仰。功能入口在眼镜快捷菜单中，见[手册](https://dl.djicdn.com/downloads/DJI_Goggles_2/20221117/DJI_Goggles_2_User_Manual_v1.0_en.pdf)第 36 页。这表明眼镜含有姿态传感器。除飞行器无线链路外，尚未找到 DJI 对姿态数据输出方式的说明。
 
-## Separate views for each eye
+<a id="separate-views-for-each-eye"></a>
 
-Nothing found so far shows the stock firmware driving the two panels with different pictures:
+## 左右眼独立画面
 
-- **No 3D playback.** The [Goggles 2 release notes](https://www.dji.com/downloads/products/goggles-2) from v01.02 to v01.11 add no 3D or side-by-side mode. A [Heliguy FAQ](https://www.heliguy.com/blogs/knowledge-base/does-dji-goggles-2-support-3d-video-playback/) also answers no. Later releases were not checked. DJI lists 3D playback for Goggles 3, a later model.
-- **Virtual Flight sends one view.** The Android app encodes one 1920x1080 H.264 picture for ZV900 and sends the same buffer to the goggles object. The 32-byte video metadata has fragment flags, a counter, a timestamp, and sizes. Its remaining bytes are zero padding, with no eye or layout field. See the [mobile protocol](MOBILE_PROTOCOL.md).
+目前没有证据表明受测原厂固件能分别驱动两块面板显示不同画面。
 
-A live test checked whether the goggles route each half of a wider or taller picture to a different panel. The [stereo probe](../../tools/research/stereo_probe.py) streams a test pattern through the normal handshake and video packets. Each view shows the same moving gray pattern with a red border for the left view and a blue border for the right view. All layouts use H.264 High profile, level 5.1, at 60 fps.
+- **播放能力**。从 v01.02 到 v01.11 的 [Goggles 2 发布说明](https://www.dji.com/downloads/products/goggles-2)没有增加 3D 或左右并排模式。[Heliguy 常见问题](https://www.heliguy.com/blogs/knowledge-base/does-dji-goggles-2-support-3d-video-playback/)也称不支持。该项调查未检查更晚版本。DJI 在后续型号 Goggles 3 的资料中列出了 3D 播放。
+- **虚拟飞行只发送一个视图**。Android 应用为 ZV900 编码一幅 1920 × 1080 的 H.264 图像，把同一个缓冲区交给眼镜对象。32 字节元数据只包含分片标志、计数器、时间戳和大小，其余字节补零，没有眼别或布局字段。详见[移动端协议](MOBILE_PROTOCOL.md)。
 
-On November 7, 2026, a ZV900 with firmware 01.11.00.00 showed the whole picture, with both borders, in each eye for every layout:
+为检查眼镜会否把较宽或较高画面的两半分别送到两块面板，[立体显示探测工具](../../tools/research/stereo_probe.py)通过正常握手和视频报文发送测试图案。两视图显示相同的运动灰色图案，左视图带红框，右视图带蓝框。所有布局使用 H.264 High、Level 5.1、60 fps。
 
-| Layout | Encoded size | Sent | Each eye showed |
+2026 年 11 月 7 日，固件 01.11.00.00 的 ZV900 在以下每种布局中都让双眼看到完整画面和两种边框。
+
+| 布局 | 编码尺寸 | 发送时长与帧率 | 每只眼睛看到的内容 |
 | --- | --- | --- | --- |
-| `sbs` | 1920x1080, two 960x1080 views | 45 s, 60 fps | Red and blue views side by side |
-| `fsbs` | 3840x1080, two 1920x1080 views | 55 s, 60 fps | Red and blue views side by side, fitted to one screen |
-| `ftb` | 1920x2160, two 1920x1080 views | 35 s, 60 fps | Red and blue views, both visible |
+| `sbs` | 1920 × 1080，含两幅 960 × 1080 视图 | 45 秒，60 fps | 红蓝视图左右并排 |
+| `fsbs` | 3840 × 1080，含两幅 1920 × 1080 视图 | 55 秒，60 fps | 红蓝视图并排，整体缩放至单屏 |
+| `ftb` | 1920 × 2160，含两幅 1920 × 1080 视图 | 35 秒，60 fps | 红蓝视图均可见 |
 
-The decoder accepts pictures larger than 1920x1080 at level 5.1 and fits the whole picture to the display. Both panels then show the same image. On this firmware, picture layout cannot give each eye its own view. No separate-eye mode was found in these tests.
+解码器在 Level 5.1 下接受超过 1920 × 1080 的图像，并将整幅画面缩放到屏幕。两块面板显示相同图像。在该固件的这些测试中，改变布局无法实现分眼显示。
 
-To repeat a layout, open Virtual Flight and run:
+如需复现某种布局，先打开虚拟飞行，再运行下列命令。
 
 ```powershell
 python tools/research/stereo_probe.py fsbs --seconds 60
 ```
 
-An additional test sent a 1920x1080 side-by-side stream with H.264 frame-packing SEI, type 3. FFprobe identified all 120 offline frames as `left_right` after AVI parsing and AUD removal. The live run sent 2,692 frames over 45 seconds at about 60 fps. Both eyes still showed both views.
+另一次实验发送 1920 × 1080 的左右并排码流，加入 H.264 帧封装排列类型 3 的 SEI。解析 AVI 并移除 AUD 后，FFprobe 将全部 120 个离线帧识别为 `left_right`。实机在 45 秒内以约 60 fps 发送 2,692 帧。两只眼睛仍同时看到两幅视图。
 
-To repeat the metadata test, use an FFmpeg build with libx264:
+复现元数据实验需要包含 libx264 的 FFmpeg 构建。
 
 ```powershell
 python tools/research/stereo_probe.py sbs --stereo-sei --seconds 45
 ```
 
-This test uses software encoding to emit the metadata. The desktop streaming settings are unchanged. The [H.264 specification](https://www.itu.int/rec/T-REC-H.264) defines frame-packing metadata; a receiver can ignore it.
+此实验通过软件编码写入元数据，不改变桌面串流设置。[H.264 规范](https://www.itu.int/rec/T-REC-H.264)定义了帧封装元数据，接收端可以忽略它。
 
-The goggles reject a new simulator session immediately after the previous one ends, with status `d6`. Leave and reopen Virtual Flight, or restart the goggles, between runs.
+上一会话结束后立即开始新的模拟器会话，眼镜会返回 `d6`。两次实验之间请退出并重新打开虚拟飞行，或重启眼镜。
 
-## USB interfaces
+<a id="usb-interfaces"></a>
 
-The goggles enumerate as a USB composite device, vendor `2ca3` and product `0020`, with eight interfaces. A read-only descriptor dump returns the following layout:
+## USB 接口
 
-| Interface | Class | Device-to-host endpoint | Function |
+眼镜枚举为 USB 复合设备，厂商 ID 为 `2ca3`，产品 ID 为 `0020`，共有八个接口。只读获取的描述符如下。
+
+| 接口 | 类 | 设备到主机的端点 | 用途 |
 | --- | --- | --- | --- |
-| MI00, MI01 | `e0/01/03`, `0a/00/00` | `0x82`, `0x81` | RNDIS network |
-| MI02 | `08/06/50` | `0x83` | USB mass storage |
-| MI03 | `ff/43/01` | `0x84` | Vendor channel |
-| MI04 | `ff/43/01` | `0x85` | Video and control |
-| MI05 | `ff/43/01` | `0x86` | Vendor channel |
-| MI06 | `ff/43/01` | `0x87` | Vendor channel |
-| MI07 | `ff/43/01` | `0x88` | Vendor channel |
+| MI00、MI01 | `e0/01/03`、`0a/00/00` | `0x82`、`0x81` | RNDIS 网络 |
+| MI02 | `08/06/50` | `0x83` | USB 大容量存储 |
+| MI03 | `ff/43/01` | `0x84` | 厂商通道 |
+| MI04 | `ff/43/01` | `0x85` | 视频和控制 |
+| MI05 | `ff/43/01` | `0x86` | 厂商通道 |
+| MI06 | `ff/43/01` | `0x87` | 厂商通道 |
+| MI07 | `ff/43/01` | `0x88` | 厂商通道 |
 
-The mass-storage interface reports itself as a Linux `File-Stor Gadget` with no media attached, which shows that the goggles run Linux and present these interfaces through the Linux USB gadget framework. The network interface brings up an RNDIS link on which the goggles act as a DHCP server at `192.168.60.2`. A scan of common ports finds only FTP on port `21`, served by a minimal server that requires a login. No sensor stream was identified on the mass-storage or FTP interfaces. [Diagnostic files were retrieved over MI04](DEVICE_DIAGNOSTICS.md).
+大容量存储接口报告为没有介质的 Linux `File-Stor Gadget`，表明眼镜运行 Linux，并通过 USB gadget 框架提供接口。网络接口建立 RNDIS 链路，眼镜在 `192.168.60.2` 提供 DHCP。常用端口扫描仅发现 `21` 端口上的简易 FTP 服务，且需要登录。大容量存储和 FTP 均未发现传感器数据流。[通过 MI04 取得了诊断文件](DEVICE_DIAGNOSTICS.md)。
 
-The bridge uses MI04. Five interfaces share the class `ff/43/01`, so the next section examines the other four, MI03, MI05, MI06, and MI07, for a sensor stream.
+程序使用 MI04。共有五个接口属于 `ff/43/01` 类，下面检查另外四个接口 MI03、MI05、MI06 和 MI07 是否携带传感器数据。
 
-## Head orientation over USB
+<a id="head-orientation-over-usb"></a>
 
-No source shows the goggles reporting orientation to a PC:
+## 通过 USB 获取头部姿态
 
-- **No orientation traffic.** About 43 minutes of logged desktop streaming, including sessions in which the goggles were worn, contained 11,246 packets from the goggles. All were heartbeat replies, identity and simulator-mode replies, `00/81` advertisements, and the `09/43` status push. The three probe runs added 713 packets of the same five types.
-- **No menu option.** In Virtual Flight mode, the goggles menu shows no head-tracking option.
-- **Virtual Flight does not use it.** The goggles class in the Android app handles heartbeat, firmware version, simulator mode, video, and controller status pushes. The app's strings refer to a controller gimbal wheel but not to goggles orientation.
-- **No public command.** The public [DUML dissector](https://github.com/o-gs/dji-firmware-tools/tree/master/comm_dissector/wireshark) names command set 21 `Glass` but lists no commands for it. Its gimbal set has no head-tracking command. The goggles firmware is encrypted with an unpublished key, as noted in [related work](RELATED.md).
+在已查阅的资料和实验中，均未发现眼镜向电脑报告姿态。
 
-A read-only [endpoint probe](../../tools/research/listen_endpoint.py) tests whether the four vendor channels other than video carry a sensor stream. Each of MI03, MI05, MI06, and MI07 shares the video channel's interface class, so each could in principle push data. The probe claims all four interfaces and reads their device-to-host endpoints without sending anything to the goggles. The earlier probe recorded no payload bytes in these conditions on firmware 01.11.00.00:
+- **通信记录**。约 43 分钟的桌面串流日志包含佩戴眼镜的会话。来自眼镜的 11,246 个包只有心跳应答、标识应答、模拟器模式应答、`00/81` 通告和 `09/43` 状态推送。三次额外探测收到 713 个包，仍属上述五类。
+- **菜单**。虚拟飞行模式下没有头部追踪选项。
+- **移动应用**。Android 眼镜类处理心跳、固件版本、模拟器模式、视频和控制器状态推送。字符串提及遥控器云台拨轮，未提及眼镜姿态。
+- **公开命令**。[DUML 解析器](https://github.com/o-gs/dji-firmware-tools/tree/master/comm_dissector/wireshark)将命令集 21 命名为 `Glass`，未列出其中的命令。云台命令集也没有头部追踪命令。[相关项目](RELATED.md)提到眼镜固件使用未公开的密钥加密。
 
-| State | Bytes received |
+[只读端点探测工具](../../tools/research/listen_endpoint.py)检查视频之外的四个厂商通道 MI03、MI05、MI06 和 MI07。它们与视频通道同类，理论上均可能推送数据。工具占用这四个接口，只读取设备到主机的端点，不向眼镜发送数据。在固件 01.11.00.00 上，早期探测在以下条件下均未收到载荷。
+
+| 状态 | 收到的字节数 |
 | --- | --- |
-| Idle, at the handshake screen | 0 |
-| Streaming, goggles held still | 0 |
-| Streaming, goggles moving | 0 |
+| 空闲，停在握手画面 | 0 |
+| 串流中，眼镜静止 | 0 |
+| 串流中，移动眼镜 | 0 |
 
-These receive-only tests did not identify an orientation stream. They do not establish how an untested command or device mode behaves. In a later identity probe, OUT transfers on MI03, MI05, MI06, and MI07 timed out. MI04 answered after the request used the PC source address, type 10, ID 1.
+被动接收测试未发现姿态流。其他命令或设备模式下的行为仍未知。后续标识探测中，MI03、MI05、MI06、MI07 的 OUT 传输均超时。MI04 在请求使用电脑端源地址（类型 10、ID 1）后正常应答。
 
-Head tracking likely sends gimbal and flight commands from the goggles to the aircraft over the radio link, which a USB host does not see. That is an inference. No orientation query or subscription was recovered. Source-derived queries did expose the firmware manifest and diagnostic index over USB; neither is a live head-pose interface.
+一种推测是眼镜通过无线链路直接向飞行器发送云台和飞行指令，USB 主机看不到这类流量。尚未找到姿态查询或订阅命令。通过应用分析得到的请求可以在 USB 上读取固件清单和诊断索引，两者均不提供实时头部姿态。
+
+<a id="steamvr"></a>
 
 ## SteamVR
 
-Stereoscopic SteamVR needs a separate-eye display mode and a pose source. Neither is implemented by the bridge. A flat SteamVR view is possible in principle. An external tracker such as [OpenTrack](https://github.com/opentrack/opentrack) can supply the head pose, and drivers such as [OpenVR-OpenTrack](https://github.com/r57zone/OpenVR-OpenTrack) draw the headset view in a desktop window that the bridge can capture. This combination has not been tested.
+立体 SteamVR 需要分眼显示模式和姿态来源，目前程序两者均未实现。理论上可以显示平面 SteamVR 视图。例如用 [OpenTrack](https://github.com/opentrack/opentrack) 等外部工具提供姿态，再用 [OpenVR-OpenTrack](https://github.com/r57zone/OpenVR-OpenTrack) 等驱动将头显视图绘制到可采集的桌面窗口。该组合尚未测试。
