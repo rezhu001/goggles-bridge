@@ -8,7 +8,7 @@
 
 通过 USB 把电脑桌面显示在 DJI 飞行眼镜里。模拟器和控制器在电脑上运行，眼镜使用原厂固件。桌面应用默认使用简体中文，可随时切换英文并保存选择。
 
-[快速上手与实机验收](README.zh-CN.md) · [中文版发布](https://github.com/rezhu001/goggles-bridge/releases) · [构建安装包](packaging/README.md) · [研究文档](docs/research/README.md) · [参与开发](CONTRIBUTING.md)
+[快速上手与实机验收](README.zh-CN.md) · [下载 Windows 中文版](https://github.com/rezhu001/goggles-bridge/releases/latest) · [构建安装包](packaging/README.md) · [研究文档](docs/research/README.md) · [参与开发](CONTRIBUTING.md)
 
 ![中文版的显示器、帧率、码率与串流设置](docs/images/app-window-zh-CN.png)
 
@@ -19,7 +19,7 @@
 
 ## 先确认设备和系统
 
-连接后程序会自动识别型号。下表列出[上游项目](https://github.com/Ammaar-Alam/goggles-bridge)有出画记录的组合。不同版本的实测范围见[实验记录](docs/research/EXPERIMENTS.md)。
+Windows 中文版已在 DJI Goggles 2 上实机确认可以连接并显示电脑画面。连接后程序会自动识别型号。下表列出[上游项目](https://github.com/Ammaar-Alam/goggles-bridge)有出画记录的组合。不同版本的实测范围见[实验记录](docs/research/EXPERIMENTS.md)。
 
 | 飞行眼镜 | 设备标识 | 已有出画记录的固件 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@
 
 ## 从安装到出画
 
-中文安装包请在[本仓库的发布页](https://github.com/rezhu001/goggles-bridge/releases)查找。若尚无对应版本，可按[打包指南](packaging/README.md)自行构建，或直接[从源码运行](#from-source)。[原作者发布的版本](https://github.com/Ammaar-Alam/goggles-bridge/releases)可能只提供英文界面。
+在[最新发布页](https://github.com/rezhu001/goggles-bridge/releases/latest)下载 `GogglesBridge-版本号-Setup.exe`，按发布说明核对 SHA-256。已安装中文版的用户也可以在应用底部检查更新。其他平台可按[打包指南](packaging/README.md)自行构建，或直接[从源码运行](#from-source)。[原作者发布的版本](https://github.com/Ammaar-Alam/goggles-bridge/releases)可能只提供英文界面。
 
 ### Windows
 

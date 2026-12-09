@@ -13,7 +13,7 @@
 需要 64 位 Windows 10 或 11、支持 NVENC 的 NVIDIA 显卡或支持 AMF 的 AMD 显卡，以及 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。安装包内含 Python 和 FFmpeg。
 
 1. 安装 [DJI Assistant 2（消费机系列）](https://www.dji.com/cn/downloads/softwares/dji-assistant-2-consumer-drones-series) 随附的 USB 驱动。已安装并通过检查时可跳过。使用本程序无需登录 DJI 账号或刷写眼镜固件。
-2. 运行本仓库构建的 Windows 安装程序，在开始菜单打开 **Goggles Bridge (zh-CN)**。本地构建未签名，请核对文件来源和 SHA-256。
+2. 从[最新发布页](https://github.com/rezhu001/goggles-bridge/releases/latest)下载并运行 `GogglesBridge-版本号-Setup.exe`，在开始菜单打开 **Goggles Bridge (zh-CN)**。本地构建未签名，请核对文件来源和 SHA-256。
 3. 打开眼镜电源，用可传数据的 USB 线直接连接电脑。推荐 USB-A 转 USB-C。在眼镜菜单进入 **更多 → 大疆虚拟飞行**（More → DJI Virtual Flight）。
 4. 在设置向导或主界面选择要显示的屏幕。先使用默认参数，点击 **开始串流**。要更改设置，请先停止串流。
 5. 查看眼镜内是否显示所选屏幕，移动一个窗口确认画面持续更新。结束时点击 **停止串流**。
@@ -21,6 +21,8 @@
 Windows 中文版使用独立的安装目录和设置目录，可与原版共存。更新检查只查询 [此 Fork 的正式发布](https://github.com/rezhu001/goggles-bridge/releases)。没有发布新版时可从本仓库自行构建。原作者发布的安装包可能不包含中文界面。
 
 ## 首次接入眼镜时如何验收
+
+Windows 中文版已在 DJI Goggles 2 上确认可以连接并显示电脑画面。更换电脑、线缆或眼镜后，可按下表逐项验证。
 
 | 检查 | 预期结果 |
 | --- | --- |

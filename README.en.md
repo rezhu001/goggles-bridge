@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · English · [Windows quick start in Chinese](README.zh-CN.md)
 
-This fork defaults to Simplified Chinese. Switch to English in the app or setup guide. For localized builds, see the [fork releases](https://github.com/rezhu001/goggles-bridge/releases) or [build from source](packaging/README.en.md). The upstream downloads below may only include English.
+This fork defaults to Simplified Chinese. Switch to English in the app or setup guide. The Windows edition has been tested on DJI Goggles 2 and displayed the desktop successfully. For localized builds, see the [latest fork release](https://github.com/rezhu001/goggles-bridge/releases/latest) or [build from source](packaging/README.en.md). The upstream downloads below may only include English.
 
 <p align="center">Your screen, in your DJI goggles.</p>
 
